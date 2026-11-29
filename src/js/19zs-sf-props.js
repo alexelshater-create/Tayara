@@ -4,7 +4,7 @@
 // Every model is real size, standing on the ground at its middle, its front at glTF -Z.
 const SFM = {};
 await (async () => {
-  const names = ['lada-taxi', 'lada-car', 'peugeot-504-break', 'old-car-saratoga', 'tuktuk', 'cat', 'vendor-stall', 'foul-cart', 'street-lamp', 'palm-trees', 'fishing-boat', 'satellite-dish', 'water-tanks', 'ac-unit', 'butane-cylinder', 'vespa',
+  const names = ['lada-taxi', 'lada-car', 'peugeot-504-break', 'old-car-saratoga', 'tuktuk', 'cat', 'vendor-stall', 'foul-cart', 'street-lamp', 'palm-trees', 'fishing-boat', 'satellite-dish', 'satellite-dish-lo', 'water-tanks', 'ac-unit', 'butane-cylinder', 'vespa',
     // stage 18 (assets/props/sf2): today's Egyptian cars, the HiAce microbus, a motorbike, a bicycle, the street trees
     'sf2/lanos', 'sf2/corolla', 'sf2/elantra', 'sf2/lada2107', 'sf2/sunny', 'sf2/microbus', 'sf2/motorcycle', 'sf2/bicycle', 'sf2/ficus-tree', 'sf2/mediterranean-tree', 'sf2/date-palm', 'sf2/hedge-bush'];
   try {
@@ -90,7 +90,7 @@ function cityRoofProps(list, ox, oz, grp){
     }
   }
   const props = new THREE.Group(); props.name = 'roofprops'; props.userData.c = [ox + CITY.chunk / 2, oz + CITY.chunk / 2]; grp.add(props); CROOF.push(props);
-  for (const [nm, L] of [['roof-dish', dish], ['water-tanks:tank_white', tank.filter((_, i) => i % 2 === 0)], ['water-tanks:tank_black', tank.filter((_, i) => i % 2 === 1)], ['ac-unit', ac]]){ const g = sfInst(nm, L, false); if (g) props.add(g); }
+  for (const [nm, L] of [[SFM['satellite-dish-lo'] ? 'satellite-dish-lo' : 'roof-dish', dish], ['water-tanks:tank_white', tank.filter((_, i) => i % 2 === 0)], ['water-tanks:tank_black', tank.filter((_, i) => i % 2 === 1)], ['ac-unit', ac]]){ const g = sfInst(nm, L, false); if (g) props.add(g); }
 }
 { const _cb = cityBuildings; cityBuildings = function(list, ox, oz, grp){ _cb(list, ox, oz, grp); grp.userData.blist = list; try { cityRoofProps(list, ox, oz, grp); } catch (e){} }; }
 

@@ -267,7 +267,7 @@ function startEvent(kind){
     const L = takeNPCs(6); if (!L) return false;
     const tent = new THREE.Group(), p = []; box(p, 6.4, .08, 4.2, 0, 3.1, 0, '#a31515'); box(p, 6.4, 3.1, .04, 0, 1.55, -2.1, '#b71c1c'); box(p, .04, 3.1, 4.2, -3.2, 1.55, 0, '#0d47a1'); box(p, .04, 3.1, 4.2, 3.2, 1.55, 0, '#0d47a1');
     for (let i = 0; i < 4; i++) box(p, .06, 3.1, .06, i < 2 ? -3.15 : 3.15, 1.55, i % 2 ? 2.05 : -2.05, '#888');
-    tent.add(new THREE.Mesh(mergeGeometries(p), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide })));
+    tent.add(new THREE.Mesh(mergeGeometries(p), new THREE.MeshStandardMaterial({ map: khayamiyaTex(), roughness: .9, side: THREE.DoubleSide })));
     tent.position.set(P.x, P.y, P.z); scene.add(tent); E.props.push(tent);
     if (CHAIRM.white) for (let i = 0; i < 10; i++){ const c = CHAIRM.white.clone(), x = P.x - 2.4 + (i % 5) * 1.2, z = P.z - 1.2 + Math.floor(i / 5) * 1.3; c.position.set(x, P.y, z - .1); c.rotation.y = 0; scene.add(c); E.props.push(c); }
     for (let i = 0; i < 5; i++){ seatNPC(L[i], P.x - 2.4 + i * 1.2, P.z - 1.2, 0); L[i].g.position.y = P.y + .05; L[i].role = 'ev'; }

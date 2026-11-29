@@ -11,7 +11,7 @@ const GOODS_GEO = (() => { const m = list => mergeGeometries(list.map(q => q.ind
 const GOODS_D = new Set(['attarin', 'manshiya', 'bahary', 'karmouz']), GOODS_OBS = new Set();
 function cityGoods(grp, ox, oz){
   const list = grp.userData.blist; if (!list) return;
-  const parts = [];
+  const parts = [], rmap = {};
   for (const b of list){
     const dk = DKEY_LIST[b.dist]; if (!GOODS_D.has(dk)) continue;
     const kind = b.band === 9 ? 'furn' : b.band === 11 ? 'cloth' : b.band === 3 ? 'rack' : null; if (!kind) continue;
@@ -25,13 +25,16 @@ function cityGoods(grp, ox, oz){
       if (cityR(mx + nx, mz + nz) >= 10 || ![2.5, 3.5, 4.5].some(d => cityR(mx + nx * d, mz + nz * d) === 1)) continue;   // only a front on a street
       for (let s = 2; s < L - 1.5; s += 3.2){
         if (((Math.round(x1 * 7 + z1 * 13 + s * 31) >>> 0) % 100) > 45) continue;
-        const x = x1 + (x2 - x1) * s / L + nx * .75, z = z1 + (z2 - z1) * s / L + nz * .75, g = GOODS_GEO[kind].clone();
-        g.rotateY(Math.atan2(x2 - x1, z2 - z1) + Math.PI / 2); g.translate(x, .15, z); parts.push(g);
+        const x = x1 + (x2 - x1) * s / L + nx * .75, z = z1 + (z2 - z1) * s / L + nz * .75, ry = Math.atan2(x2 - x1, z2 - z1) + Math.PI / 2;
+        // the real ones (box sweep): a clothes rack, the furniture shop's cabinets and chairs; the rolls of cloth stay (they are rolls)
+        const rn = kind === 'rack' ? 'clothesrack' : kind === 'furn' ? ['ph:painted-wooden-cabinet', 'ph:drawer-cabinet', 'ph:armchair-01'][(Math.round(x * 3 + z * 5) >>> 0) % 3] : null;
+        if (!(rn && sfPush(rmap, rn, x, .15, z, ry))){ const g = GOODS_GEO[kind].clone(); g.rotateY(ry); g.translate(x, .15, z); parts.push(g); }
         const key = Math.round(x * 2) + ',' + Math.round(z * 2); if (!GOODS_OBS.has(key)){ GOODS_OBS.add(key); ogAdd({ minX: x - .45, maxX: x + .45, minZ: z - .45, maxZ: z + .45 }); }
       }
     }
   }
   if (parts.length){ const m = new THREE.Mesh(mergeGeometries(parts), arMat); m.castShadow = !LOW; m.matrixAutoUpdate = false; m.updateMatrixWorld(true); grp.add(m); }
+  sfFlush(grp, rmap);
 }
 { const _bl = cityBaseLayer; cityBaseLayer = function(grp, ox, oz){ _bl(grp, ox, oz); try { cityGoods(grp, ox, oz); } catch (e){} }; }
 
@@ -70,7 +73,7 @@ function buildCityBeach(B){
     const ix = Math.round(x / S), iz = Math.round(z / S);
     if (((ix % 3) + 3) % 3 !== 0 || ((iz % 3) + 3) % 3 !== 0 || (((ix * 13 + iz * 7) & 7) > 5)) continue;
     const col = ['#c0392b', '#1f5fa8', '#e0a21a', '#2e7d32', '#f1ead8', '#c2185b'][(k++) % 6];
-    cyl(p, .04, .04, 2.3, x, cy + 1.15, z, '#e8e4da'); { const cn = new THREE.ConeGeometry(1.25, .55, 14, 1, true); cn.translate(x, cy + 2.28, z); p.push(colored(cn, col)); }
+    if (!sfPush(sfB, 'beach-umbrella', x, cy, z, k * 1.7)){ cyl(p, .04, .04, 2.3, x, cy + 1.15, z, '#e8e4da'); { const cn = new THREE.ConeGeometry(1.25, .55, 14, 1, true); cn.translate(x, cy + 2.28, z); p.push(colored(cn, col)); } }   // the real umbrella (sf3)
     for (const s of [-1, 1]){ if (sfPush(sfB, (k + s) % 2 ? 'beach-chair-white' : 'beach-chair-blue', x + s * .8, beachCorner(x + s * .8, z + .6) + .02, z + .6, s * .5)) continue; const ch = BCHAIR.clone(), c2 = new THREE.Color(['#f2f2f2', '#2e6fbf', '#e8b21a'][(k + s + 3) % 3]), C = ch.attributes.color; for (let i = 0; i < C.count; i++) C.setXYZ(i, c2.r, c2.g, c2.b);
       ch.rotateY(s * .5 + Math.PI); ch.translate(x + s * .8, beachCorner(x + s * .8, z + .6) + .02, z + .6); p.push(ch); }
     ogAdd({ minX: x - .1, maxX: x + .1, minZ: z - .1, maxZ: z + .1 });

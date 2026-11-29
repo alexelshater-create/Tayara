@@ -51,7 +51,7 @@ function cheerPose(dt){ if (!(hero.cheerT > 0) || hero.veh) return; hero.cheerT 
 PROG.ramadan = !!PROG.ramadan;
 const ramadan = new THREE.Group(); ramadan.visible = false; scene.add(ramadan);
 const lanternGeo = (() => { const p = []; const body = new THREE.CylinderGeometry(.22, .17, .5, 8); body.translate(0, 0, 0); p.push(body); const top = new THREE.ConeGeometry(.24, .28, 8); top.translate(0, .39, 0); p.push(top); const bot = new THREE.ConeGeometry(.17, .14, 8); bot.rotateX(Math.PI); bot.translate(0, -.32, 0); p.push(bot); const ring = new THREE.TorusGeometry(.06, .015, 6, 10); ring.translate(0, .58, 0); p.push(ring); return mergeGeometries(p); })();
-const RAM_STRINGS = [];
+const RAM_STRINGS = [], RAM_LANTERNS = [];
 { // bulb strings and lanterns zig-zag across the streets around قصر الملوك
   const bulbs = [], lanterns = [];
   const addRun = (ax, az, bx, bz, side) => { const n = 7; for (let i = 0; i < n; i++){ const t0 = i/n, t1 = (i + 1)/n; const p0 = [ax + (bx - ax)*t0, az + (bz - az)*t0], p1 = [ax + (bx - ax)*t1, az + (bz - az)*t1];
@@ -62,9 +62,9 @@ const RAM_STRINGS = [];
   const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), bulbs.length);
   const c = new THREE.Color(); bulbs.forEach((q, i) => { _m.makeTranslation(q.x, q.y, q.z); bm.setMatrixAt(i, _m); c.setHSL([.08, .14, .0, .55, .33][i % 5], 1, .55); bm.setColorAt(i, c); }); ramadan.add(bm);
   const lm = new THREE.InstancedMesh(lanternGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), lanterns.length);
-  lanterns.forEach((q, i) => { _m.makeScale(1.7, 1.7, 1.7).setPosition(q.x, q.y, q.z); lm.setMatrixAt(i, _m); c.setHSL([.02, .1, .6, .33][i % 4], .95, .5); lm.setColorAt(i, c); }); ramadan.add(lm);
+  lanterns.forEach((q, i) => { _m.makeScale(1.7, 1.7, 1.7).setPosition(q.x, q.y, q.z); lm.setMatrixAt(i, _m); c.setHSL([.02, .1, .6, .33][i % 4], .95, .5); lm.setColorAt(i, c); }); ramadan.add(lm); lm.name = 'box:ramlan'; RAM_LANTERNS.push(...lanterns);
   // a big lantern and a crescent over the café
-  const big = new THREE.Mesh(lanternGeo, new THREE.MeshStandardMaterial({ color: 0xffc94a, emissive: 0xff9a2a, emissiveIntensity: 1.6, metalness: .4, roughness: .35 })); big.scale.setScalar(3.2); big.position.set(21, 7.2, 38.6); ramadan.add(big);
+  const big = new THREE.Mesh(lanternGeo, new THREE.MeshStandardMaterial({ color: 0xffc94a, emissive: 0xff9a2a, emissiveIntensity: 1.6, metalness: .4, roughness: .35 })); big.scale.setScalar(3.2); big.position.set(21, 7.2, 38.6); ramadan.add(big); big.name = 'box:rambig';
   const cres = new THREE.Mesh(new THREE.TorusGeometry(1.1, .18, 8, 30, Math.PI*1.3), new THREE.MeshStandardMaterial({ color: 0xfff1b0, emissive: 0xffe28a, emissiveIntensity: 1.6 })); cres.position.set(28, 8.6, 38.6); cres.rotation.z = -.9; ramadan.add(cres);
 }
 const mesa = makeNPC(); mesa.name = 'المسحراتي';

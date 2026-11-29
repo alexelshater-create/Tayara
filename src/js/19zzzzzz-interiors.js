@@ -297,5 +297,6 @@ if (typeof gpsPlaces === 'function'){ const _gp = gpsPlaces; gpsPlaces = functio
   const scr = room.userData.screen; if (scr){ scr.visible = false; }
   // 3
   add(3, 'modern-ceiling-lamp-01', 0, 3 - .95, -.2, 0, 1); add(3, 'potted-plant-01', 3, 0, 2.4, 0, .7);
-  if (typeof houseVisual === 'function') houseVisual();
+  // (the models can arrive before the save is read: then try again a moment later)
+  const tryHV = () => { if (typeof houseVisual !== 'function') return; try { houseVisual(); } catch (e){ setTimeout(tryHV, 200); } }; tryHV();
 })();

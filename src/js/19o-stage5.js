@@ -192,7 +192,8 @@ const WHEEL = { x: -72, z: 133, r: 9, g: null };
   for (let i = 0; i < 16; i++){ const a = i / 16 * Math.PI * 2, s = new THREE.CylinderGeometry(.08, .08, WHEEL.r, 6); s.translate(0, WHEEL.r / 2, 0); s.rotateZ(a); p.push(colored(s, '#e0e0e0')); }
   const ring = new THREE.TorusGeometry(WHEEL.r, .18, 6, 40); p.push(colored(ring, '#ffca28'));
   const wheel = new THREE.Mesh(mergeGeometries(p.map(x => x.index ? x.toNonIndexed() : x)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .4, emissive: 0x332200, emissiveIntensity: .3 })); g.add(wheel); g.userData.wheel = wheel;
-  const cabs = []; for (let i = 0; i < 8; i++){ const c = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1, 1.1), new THREE.MeshStandardMaterial({ color: ['#e53935', '#1e88e5', '#43a047', '#fdd835'][i % 4], roughness: .5 })); g.add(c); cabs.push(c); } g.userData.cabs = cabs;
+  const gondola = (() => { const V = THREE.Vector2; const g = new THREE.LatheGeometry([new V(0, -.55), new V(.45, -.55), new V(.58, -.4), new V(.62, -.05), new V(.6, .2), new V(.12, .42), new V(.06, .62), new V(0, .66)], 14); return g; })();
+  const cabs = []; for (let i = 0; i < 8; i++){ const c = new THREE.Mesh(gondola, new THREE.MeshStandardMaterial({ color: ['#e53935', '#1e88e5', '#43a047', '#fdd835'][i % 4], roughness: .5 })); g.add(c); cabs.push(c); } g.userData.cabs = cabs;
   const legs = []; for (const s of [-1, 1]) for (const dz of [-1, 1]){ const l = new THREE.CylinderGeometry(.15, .2, WHEEL.r + 2.5, 6); l.translate(0, (WHEEL.r + 2.5) / 2, 0); l.rotateZ(s * .32); l.translate(s * 1.8, 0, dz * .6); legs.push(colored(l, '#9e9e9e')); }
   WHEEL.legs = new THREE.Mesh(mergeGeometries(legs.map(x => x.index ? x.toNonIndexed() : x)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .5 })).translateX(WHEEL.x).translateZ(WHEEL.z); scene.add(WHEEL.legs);
   g.position.set(WHEEL.x, WHEEL.r + 2.4, WHEEL.z); scene.add(g); WHEEL.g = g;

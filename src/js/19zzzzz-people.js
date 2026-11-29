@@ -77,10 +77,10 @@ function groundHit(n){
   if (!n.r3.mesh.visible) return;   // too far to be drawn: no animation work either
   if ((n.state === 'down' || n.state === 'dead') && clipsOk()){
     let clip, ct;
-    if (n.state === 'dead'){ clip = 'dying'; ct = Math.min(n.dieClipT, CLIPS.dying.dur - .02); }
+    if (n.state === 'dead'){ clip = n.deathClip && CLIPS[n.deathClip] ? n.deathClip : 'dying'; ct = Math.min(n.dieClipT, CLIPS[clip].dur - .02); }
     else { const gu = CLIPS.getUp, left = n.downT;
       if (gu && left < gu.dur * .8 && !n.thugDone && n.downT < 50){ clip = 'getUp'; ct = gu.dur * .2 + (gu.dur * .8 - left); }
-      else { clip = 'knocked'; ct = Math.min(n.downAt || 0, CLIPS.knocked.dur - .02); } }
+      else { clip = n.downClip && CLIPS[n.downClip] ? n.downClip : 'knocked'; ct = Math.min((n.downAt || 0) * (n.downRate || 1), CLIPS[clip].dur - .02); } }
     if (n.jolt > 0) ct = Math.max(0, ct - n.jolt * .5);
     poseRig(n.r3, 'strike', dt, { clip, ct }); return;
   }

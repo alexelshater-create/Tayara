@@ -36,7 +36,7 @@ const AR_GEO = (() => {
   { const p = []; box(p, .09, .07, .18, 0, .08, 0, '#8a8f96'); box(p, .06, .06, .06, 0, .14, .09, '#5f646b'); G.pigeon = m(p); }
   { const p = []; cyl(p, 1.3, 1.4, .35, 0, .18, 0, '#c9c1b0', 0, 14); { const g = new THREE.SphereGeometry(1.15, 10, 5, 0, 6.3, 0, 1.3); g.translate(0, .3, 0); p.push(colored(g, '#4f8f36')); } for (let i = 0; i < 9; i++){ const f = new THREE.SphereGeometry(.12, 5, 4); f.translate(Math.sin(i) * .8, .9, Math.cos(i) * .8); p.push(colored(f, ['#e74c3c', '#f1c40f', '#e84393'][i % 3])); } G.flower = m(p); }
   { const p = []; cyl(p, .05, .06, 9, 0, 4.5, 0, '#cfcfcf'); box(p, .04, .4, 1.8, 0, 8.6, .92, '#c62828'); box(p, .04, .4, 1.8, 0, 8.2, .92, '#f2f2f2'); box(p, .04, .4, 1.8, 0, 7.8, .92, '#1a1a1a'); G.flag = m(p); }
-  { const p = []; cyl(p, .02, .02, 2.2, 0, 1.1, 0, '#888'); for (let i = 0; i < 7; i++){ const b = new THREE.SphereGeometry(.28, 8, 6); b.scale(1, 1.2, 1); b.translate(Math.sin(i * 1.3) * .35, 2.5 + (i % 3) * .3, Math.cos(i * 1.3) * .35); p.push(colored(b, ['#e74c3c', '#f1c40f', '#3498db', '#e84393', '#2ecc71'][i % 5])); } box(p, .5, 1.6, .3, .45, .8, 0, '#4a5a6a'); G.balloon = m(p); }
+  { const p = []; cyl(p, .02, .02, 2.2, 0, 1.1, 0, '#888'); for (let i = 0; i < 7; i++){ const b = new THREE.SphereGeometry(.28, 8, 6); b.scale(1, 1.2, 1); b.translate(Math.sin(i * 1.3) * .35, 2.5 + (i % 3) * .3, Math.cos(i * 1.3) * .35); p.push(colored(b, ['#e74c3c', '#f1c40f', '#3498db', '#e84393', '#2ecc71'][i % 5])); } G.balloon = m(p); }   // (box sweep: the seller's box body is gone; the balloons on their pole stay)
   { const p = []; box(p, 2.4, 2.4, 2.4, 0, 1.2, 0, '#f1ead8'); box(p, 2.6, .2, 2.6, 0, 2.5, 0, '#1f5fa8'); box(p, .9, 1.8, .05, 0, .95, 1.21, '#1f5fa8'); G.cabin = m(p); }
   // the corn seller's grill: a little cart with a charcoal tray, the cobs on it, a straw fan
   { const p = []; box(p, 1.3, .7, .7, 0, .55, 0, '#5d4037'); box(p, 1.1, .12, .55, 0, .96, 0, '#2b2b2b'); box(p, 1.0, .04, .45, 0, 1.03, 0, '#d84315');
@@ -61,6 +61,7 @@ const AR_GEO = (() => {
   return G;
 })();
 const arMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 });
+const AR_SWAP_EXTRA = {};   // filled by the box sweep (19zzzzzzzzzzzzzz-real.js) once the flag and the flower bed are ready
 const AR_SOLID = { palm: .3, bench: .5, lamp: .15, cart: .9, corn: .7, termis: .9, candy: .2, news: 1.1, micro: 1.4, fresca: .3, stall: 1.4, kiosk: 1.2, hantour: 1.2, flower: 1.3, flag: .1, balloon: .3, cabin: 1.3 };
 const LM_MODEL = CITY ? Object.fromEntries(CITY.landmarks.filter(l => l.model).map(l => [l.k, l.model])) : {};
 function arOpen(x, z, pad){ const v = cityR(x, z); return v >= 2 && v < 10 && !staticBlocked(x, z, pad) && !inPatch(x, z); }
@@ -69,8 +70,9 @@ function buildAround(L){
   const c = L.root.position, [r0, r1] = spec.r, R0 = Math.max(r0 * .7, L.r * .55), R1 = Math.max(r1 * .75, R0 + 30), B = L.box.clone().expandByScalar(2);
   const parts = [], used = [], grp = new THREE.Group(), obs = [], inModel = (x, z) => x > B.min.x && x < B.max.x && z > B.min.z && z < B.max.z && L.k !== 'stanley';
   const sfl = {}, SWAP = { palm: () => Math.random() < .5 ? 'palm-trees:palm_a' : 'palm-trees:palm_b', lamp: () => LOW ? null : 'street-lamp', stall: () => 'vendor-stall', cart: () => 'foul-cart', cat: () => 'cat', boat: () => Math.random() < .5 ? 'fishing-boat' : 'fishing-boat-eg',
-    kiosk: () => 'kiosk', news: () => 'newspaper-stand', corn: () => 'corn-grill-cart', termis: () => 'termis-cart', fresca: () => 'fresca-box', candy: () => 'cotton-candy-pole', bench: () => 'bench', cabin: () => 'beach-cabin', hantour: () => 'hantour' };   // stage 18½: the real models (sf3) in place of the drawn boxes
-  const put = (kind, x, z, ry) => { const sw = SWAP[kind.startsWith('boat') ? 'boat' : kind], sn = sw && sw();
+    kiosk: () => 'kiosk', news: () => 'newspaper-stand', corn: () => 'corn-grill-cart', termis: () => 'termis-cart', fresca: () => 'fresca-box', candy: () => 'cotton-candy-pole', bench: () => 'bench', cabin: () => 'beach-cabin', hantour: () => 'hantour', micro: () => 'microbus', flag: () => AR_SWAP_EXTRA.flag, flower: () => AR_SWAP_EXTRA.flower };   // stage 18½: the real models (sf3) in place of the drawn boxes
+  const put = (kind, x, z, ry) => { if (kind === 'fisher') return;   // (box sweep) no more cylinder-men: the real people of the street stand there instead
+    const sw = SWAP[kind.startsWith('boat') ? 'boat' : kind], sn = sw && sw();
     if (sn && SFM[sn]){ (sfl[sn] = sfl[sn] || []).push([x, kind.startsWith('boat') ? -.25 : .15, z, ry + (kind === 'lamp' ? 0 : Math.PI)]); used.push([x, z]); const sd = AR_SOLID[kind]; if (sd) obs.push({ minX: x - sd, maxX: x + sd, minZ: z - sd, maxZ: z + sd, around: L.k }); return; }
     if (!AR_GEO[kind]) return; const g = AR_GEO[kind].clone(); g.rotateY(ry); g.translate(x, kind.startsWith('boat') ? -1 : .15, z); parts.push(g); used.push([x, z]);
     const sd = AR_SOLID[kind]; if (sd) obs.push({ minX: x - sd, maxX: x + sd, minZ: z - sd, maxZ: z + sd, h: kind === 'bench' || kind === 'flower' ? .6 : undefined, around: L.k }); };
@@ -93,7 +95,7 @@ function buildAround(L){
   if (spec.fisher) for (const [x, z, a] of shore.filter((_, i) => i % 5 === 0).slice(0, spec.fisher)) if (free(x, z, 3)) put('fisher', x, z, a);
   if (spec.hantour) for (const [x, z, a] of shore.filter((_, i) => i % 7 === 3).slice(0, spec.hantour)){ const ax = x - Math.sin(a) * 6, az = z - Math.cos(a) * 6; if (arOpen(ax, az, 1.2) && free(ax, az, 5)) put('hantour', ax, az, a + Math.PI / 2); }
   if (spec.boat) for (let i = 0, k = 0; i < 120 && k < spec.boat; i++){ const a = Math.random() * 6.28, r = R0 * .6 + Math.random() * R1, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; if (cityR(x, z) === 0 && cityR(x + 4, z) === 0 && cityR(x - 4, z) === 0 && cityR(x, z + 4) === 0 && cityR(x, z - 4) === 0 && free(x, z, 8)){ put('boat' + (Math.random() * 6 | 0 || ''), x, z, Math.random() * 6.28); k++; } }
-  if (spec.pigeon) for (let i = 0; i < spec.pigeon; i++){ const a = Math.random() * 6.28, r = R0 + Math.random() * 14, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; if (!inModel(x, z) && arOpen(x, z, .1)){ const g = AR_GEO.pigeon.clone(); g.rotateY(Math.random() * 6.28); g.translate(x, .15, z); parts.push(g); } }
+  if (spec.pigeon && !(typeof ANML_DEF !== 'undefined')) for (let i = 0; i < spec.pigeon; i++){ const a = Math.random() * 6.28, r = R0 + Math.random() * 14, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; if (!inModel(x, z) && arOpen(x, z, .1)){ const g = AR_GEO.pigeon.clone(); g.rotateY(Math.random() * 6.28); g.translate(x, .15, z); parts.push(g); } }
   for (const [nm, list] of Object.entries(sfl)){ const g = sfInst(nm, list); if (g) grp.add(g); }
   if (parts.length){ const mesh = new THREE.Mesh(mergeGeometries(parts), arMat); mesh.castShadow = !LOW; mesh.receiveShadow = true; grp.add(mesh); }
   // taxis waiting at the stations (real cars you can take)

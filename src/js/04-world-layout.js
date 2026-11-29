@@ -75,6 +75,7 @@ if (!MERGED){ const bankMat = new THREE.MeshStandardMaterial({ color: 0x8f8573, 
 const obstacles = [], buildings = [], blocksInfo = [];
 const treeList = [], lampList = [], whiteMarks = [], yellowMarks = [], parkedSpots = [];
 const doors = [], noEntry = [], posters = [], signs = shopNames.map(() => []);
+const FISH_SPOTS = [];
 const palmList = [], benchList = [], stallLists = [[], [], []], tireList = [], drumList = [], outTables = [];
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 function instanced(geo, mat, list, cast=true, fn){
@@ -340,7 +341,7 @@ function buildBlock(j, k, cx, cz, force){
     for (const sx of [-12, -4, 4, 12]) for (const sz of [3, 12]){
       box(fp, 6.4, .9, 2.2, cx + sx, .6, cz + sz, '#cfd6da');                              // the stall (steel)
       box(fp, 6.2, .08, 2.0, cx + sx, 1.07, cz + sz, '#e8f4f8');                            // ice
-      for (let f = 0; f < 7; f++) box(fp, .55, .1, .16, cx + sx - 2.6 + f*.85, 1.16, cz + sz + R(-.6,.6), pick(['#9fb0bc','#c0ccd4','#d98a6a','#8a98a4']), R(-.4,.4));   // fish
+      for (let f = 0; f < 7; f++) FISH_SPOTS.push([cx + sx - 2.6 + f*.85, 1.13, cz + sz + R(-.6,.6), R(-.4,.4)]);   // fish: real ones (19zzzzzzzzzzzzzz-real.js)
       for (const px of [-3, 3]) for (const pz of [-1, 1]) box(fp, .12, 3.2, .12, cx + sx + px, 1.75, cz + sz + pz*1.4, '#4a4f55');
       box(fp, 7, .1, 3.4, cx + sx, 3.4, cz + sz, pick(['#1f5fa8','#c0392b','#2e7d32','#e0a21a']));   // awning
       obstacles.push({ minX: cx + sx - 3.2, maxX: cx + sx + 3.2, minZ: cz + sz - 1.1, maxZ: cz + sz + 1.1 });
@@ -467,7 +468,7 @@ function setPostersShown(on){ posterIM.visible = on; }
 const trunkGeo = new THREE.CylinderGeometry(.11, .18, 2.6, 7); trunkGeo.translate(0, 1.3, 0);
 const leafGeo = new THREE.IcosahedronGeometry(1, 2);
 { const p = leafGeo.attributes.position; for (let i=0;i<p.count;i++){ _v.fromBufferAttribute(p,i); _v.multiplyScalar(1 + (Math.sin(_v.x*5.1)+Math.cos(_v.y*4.3+_v.z*3.7))*.07); p.setXYZ(i,_v.x,_v.y,_v.z); } leafGeo.computeVertexNormals(); }
-instanced(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x5b4330, roughness: 1 }), treeList, true, t => ({ x:t.x, y:.15, z:t.z, sx:t.s, sy:t.s, sz:t.s }));
+{ const t = instanced(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x5b4330, roughness: 1 }), treeList, true, t => ({ x:t.x, y:.15, z:t.z, sx:t.s, sy:t.s, sz:t.s })); if (t) t.name = 'box:trunks'; }
 const leaves = [];
 treeList.forEach(t=>{
   leaves.push({ x:t.x, y:.15+2.9*t.s, z:t.z, sx:1.6*t.s, sy:1.25*t.s, sz:1.6*t.s });
@@ -475,7 +476,7 @@ treeList.forEach(t=>{
   leaves.push({ x:t.x-.5*t.s, y:.15+3.5*t.s, z:t.z-.3*t.s, sx:1.0*t.s, sy:.9*t.s, sz:1.0*t.s });
   obstacles.push({ minX:t.x-.25, maxX:t.x+.25, minZ:t.z-.25, maxZ:t.z+.25 });
 });
-const leafIM = instanced(leafGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95 }), leaves);
+const leafIM = instanced(leafGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95 }), leaves); if (leafIM) leafIM.name = 'box:leaves';
 { const c = new THREE.Color(); for (let i=0;i<leaves.length;i++){ c.setHSL(.22+Math.random()*.07, .42+Math.random()*.15, .24+Math.random()*.1); leafIM.setColorAt(i,c); } }
 { // palms: a tall trunk and drooping fronds
   const pp = []; for (let i=0;i<6;i++){ const g = new THREE.CylinderGeometry(.16 - i*.012, .2 - i*.012, 1.4, 7); g.translate(Math.sin(i*.35)*.12*i*.3, .7 + i*1.35, 0); pp.push(colored(g, i%2 ? '#7a5a3a' : '#6b4e33')); }
@@ -494,20 +495,21 @@ const leafIM = instanced(leafGeo, new THREE.MeshStandardMaterial({ color: 0xffff
     for (let i=0;i<10;i++){ const g = top.kind === 'clothes' ? new THREE.BoxGeometry(.28,.06,.34) : new THREE.SphereGeometry(.09,8,6); g.translate(-.75 + (i%5)*.37, .97 + (top.kind==='clothes' ? Math.floor(i/5)*.07 : .02), -.2 + Math.floor(i/5)*.38); sp.push(colored(g, top.cols[i % top.cols.length])); }
     return mergeGeometries(sp); };
   const kinds = [{ kind:'fruit', awn:'#d84315', cols:['#ff8f00','#e53935','#fdd835','#7cb342'] }, { kind:'veg', awn:'#2e7d32', cols:['#c62828','#66bb6a','#8d6e63','#fafafa'] }, { kind:'clothes', awn:'#1565c0', cols:['#ab47bc','#26c6da','#ef5350','#ffee58','#212121'] }];
-  stallLists.forEach((list, i) => { instanced(mk(kinds[i]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }), list); list.forEach(p => obstacles.push({ minX:p.x-1.05, maxX:p.x+1.05, minZ:p.z-1.05, maxZ:p.z+1.05 })); });
+  stallLists.forEach((list, i) => { const sIM = instanced(mk(kinds[i]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }), list); if (sIM) sIM.name = 'box:stall' + i; list.forEach(p => obstacles.push({ minX:p.x-1.05, maxX:p.x+1.05, minZ:p.z-1.05, maxZ:p.z+1.05 })); });   // 'box:' = swapped for a real model later (19zzzzzzzzzzzzzz-real.js)
 }
 { // workshop yards: tyre stacks and oil drums
   const tp = []; for (let i=0;i<4;i++){ const g = new THREE.TorusGeometry(.34,.13,8,16); g.rotateX(Math.PI/2); g.translate(0, .14 + i*.26, 0); tp.push(colored(g, '#1c1c1c')); }
-  instanced(mergeGeometries(tp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), tireList);
+  { const t = instanced(mergeGeometries(tp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), tireList); if (t) t.name = 'box:tires'; }
   const dr = new THREE.CylinderGeometry(.32,.32,.9,14); dr.translate(0,.45,0);
   const dIM = instanced(dr, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6, metalness: .4 }), drumList);
+  if (dIM) dIM.name = 'box:drums';
   if (dIM){ const c = new THREE.Color(); drumList.forEach((d,i) => { c.set(pick(['#1e5fa8','#b71c1c','#2e7d32','#f9a825'])); dIM.setColorAt(i, c); }); }
   tireList.forEach(p => obstacles.push({ minX:p.x-.45, maxX:p.x+.45, minZ:p.z-.45, maxZ:p.z+.45 }));
   drumList.forEach(p => obstacles.push({ minX:p.x-.4, maxX:p.x+.4, minZ:p.z-.4, maxZ:p.z+.4, h: .9 }));
 }
 { // restaurant pavement tables
   const tp = []; cyl(tp, .45,.45,.04, 0,.78,0, '#e8e2d4', 0, 16); cyl(tp, .04,.04,.72, 0,.4,0, '#555');
-  instanced(mergeGeometries(tp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }), outTables, true, t => ({ ...t, y: .15 }));
+  { const t = instanced(mergeGeometries(tp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }), outTables, true, t => ({ ...t, y: .15 })); if (t) t.name = 'box:tables'; }
   outTables.forEach(p => obstacles.push({ minX:p.x-.5, maxX:p.x+.5, minZ:p.z-.5, maxZ:p.z+.5, h: .8 }));
 }
 const poleGeo = new THREE.CylinderGeometry(.07, .1, 6.2, 8); poleGeo.translate(0, 3.25, 0);
@@ -569,13 +571,13 @@ const tableList = TABLES.map(([x,z]) => ({ x, z })).concat([{ x: SPOT.domino.x, 
   const dmesh = new THREE.Mesh(mergeGeometries(dp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4 })); dmesh.position.y = -.12; scene.add(dmesh);
   // counter (النَصبة)
   const cp = []; box(cp, 3.2,.95,.8, 0,.62,0, '#6b4528'); box(cp, 3.3,.06,.9, 0,1.12,0, '#c7b9a0');
-  const counter = new THREE.Mesh(mergeGeometries(cp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 })); counter.position.set(SPOT.counter.x, 0, SPOT.counter.z); counter.castShadow = true; scene.add(counter);
+  const counter = new THREE.Mesh(mergeGeometries(cp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 })); counter.position.set(SPOT.counter.x, 0, SPOT.counter.z); counter.castShadow = true; counter.name = 'box:counter'; scene.add(counter);
   obstacles.push({ minX:SPOT.counter.x-1.6, maxX:SPOT.counter.x+1.6, minZ:SPOT.counter.z-.4, maxZ:SPOT.counter.z+.4 });
   // foul cart
   const fp = []; box(fp, 2.4,.9,1.1, 0,.95,0, '#2f6fa8'); box(fp, 2.5,.06,1.2, 0,1.42,0, '#d9d2c2');
   for (const x of [-1,1]){ const g = new THREE.CylinderGeometry(.32,.32,.1,16); g.rotateX(Math.PI/2); g.rotateY(Math.PI/2); g.translate(x*.8,.32,.58); fp.push(colored(g,'#222')); }
-  { const up = []; box(up, .06,1.8,.06, 0,2.3,0, '#555'); const g = new THREE.ConeGeometry(1.5,.6,8,1,true); g.translate(0,3.3,0); up.push(colored(g,'#e4572e')); const um = new THREE.Mesh(mergeGeometries(up), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: THREE.DoubleSide })); um.position.set(SPOT.cart.x + 1.1, 0, SPOT.cart.z + .45); um.castShadow = true; um.name = 'cartUmbrella'; scene.add(um); }
-  const cart = new THREE.Mesh(mergeGeometries(fp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: THREE.DoubleSide })); cart.position.copy(SPOT.cart); cart.castShadow = true; scene.add(cart);
+  { const up = []; box(up, .06,1.8,.06, 0,2.3,0, '#555'); const g = new THREE.ConeGeometry(1.5,.6,8,1,true); g.translate(0,3.3,0); up.push(colored(g,'#e4572e')); const um = new THREE.Mesh(mergeGeometries(up), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: THREE.DoubleSide })); um.position.set(SPOT.cart.x + 1.1, 0, SPOT.cart.z + .45); um.castShadow = true; um.name = 'box:foulumb'; um.name = 'cartUmbrella'; scene.add(um); }
+  const cart = new THREE.Mesh(mergeGeometries(fp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: THREE.DoubleSide })); cart.position.copy(SPOT.cart); cart.castShadow = true; cart.name = 'box:foulcart'; scene.add(cart);
   const fs = new THREE.Mesh(new THREE.PlaneGeometry(2.3,.55), new THREE.MeshStandardMaterial({ map: foulSignTex, roughness: .6 })); fs.position.set(SPOT.cart.x, .95, SPOT.cart.z + .57); scene.add(fs);
   obstacles.push({ minX:SPOT.cart.x-1.25, maxX:SPOT.cart.x+1.25, minZ:SPOT.cart.z-.6, maxZ:SPOT.cart.z+.6 });
 }

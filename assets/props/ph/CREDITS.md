@@ -97,3 +97,6 @@ Files:
 - `woodentable-01.glb`: https://polyhaven.com/a/WoodenTable_01
 - `woodentable-03.glb`: https://polyhaven.com/a/WoodenTable_03
 - `worn-metal-rack.glb`: https://polyhaven.com/a/worn_metal_rack
+
+Box sweep (after stage 21), all CC0 from Poly Haven: metal_trash_can, trashbag, plastic_crate_01, wooden_barrels_01 (not used), bananas, lemon, yellow_onion, food_apple_01, food_pomegranate_01, wicker_basket_01, concrete_road_barrier, lifebuoy.
+Box sweep part 2 (CC0, Poly Haven): planter_box_01, shrub_03, flower_gazania, flower_ursinia (decimated).

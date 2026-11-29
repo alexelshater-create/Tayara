@@ -112,14 +112,11 @@ const VILLA = (() => { const [cx, cz] = RELOC(X0 + PITCH / 2 + 7 * PITCH, Z0 + P
   for (let i = -5; i <= 5; i++) box(p, .06, 2.2, .06, cx + i * .55, 1.25, gateZ, '#1d1f22');
   box(p, 6, .1, .1, cx, 2.35, gateZ, '#c9a227');
   // the house: two white boxes, big dark windows, a flat roof terrace
-  box(p, 18, 4, 11, cx, 2.15, cz - 6, '#f7f5f0'); box(p, 12, 3.6, 9, cx - 2, 5.95, cz - 7, '#f7f5f0'); box(p, 19, .25, 12, cx, 4.2, cz - 6, '#d8d4cc');
-  for (let i = -3; i <= 3; i++) box(p, 1.8, 2.4, .06, cx + i * 2.4, 1.9, cz - .45, '#22313a');
-  for (let i = -2; i <= 2; i++) box(p, 1.6, 2.2, .06, cx - 2 + i * 2.2, 5.9, cz - 2.47, '#22313a');
-  box(p, 3, 2.6, .08, cx + 6.5, 1.45, cz - .4, '#5a3a1e');
+  // (the house itself: the real villa model, placed in 19zzzzzzzzzzzzzz-real.js)
   obstacles.push({ minX: cx - 9, maxX: cx + 9, minZ: cz - 11.5, maxZ: cz - .5, building: true });
   // the pool
-  box(p, 9, .3, 4.6, cx - 5, .2, cz + 6, '#e8e4da');
-  const pool = new THREE.Mesh(new THREE.BoxGeometry(8, .1, 3.6), new THREE.MeshStandardMaterial({ color: 0x3fb7d8, roughness: .1, metalness: .2, emissive: 0x0a3a4a, emissiveIntensity: .4 })); pool.position.set(cx - 5, .33, cz + 6); scene.add(pool);
+  VILLA.poolBox = [cx - 5, cz + 6];
+  const pool = new THREE.Mesh(new THREE.BoxGeometry(8, .1, 3.6), new THREE.MeshStandardMaterial({ color: 0x3fb7d8, roughness: .1, metalness: .2, emissive: 0x0a3a4a, emissiveIntensity: .4 })); pool.position.set(cx - 5, .33, cz + 6); pool.name = 'box:villapool'; scene.add(pool);
   obstacles.push({ minX: cx - 9.5, maxX: cx - .5, minZ: cz + 3.7, maxZ: cz + 8.3 });
   const m = new THREE.Mesh(mergeGeometries(p), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 })); m.castShadow = true; m.receiveShadow = true; scene.add(m);
   buildings.push({ grp: m, mats: [m.material], box: new THREE.Box3().setFromObject(m), opacity: 1 });
@@ -140,6 +137,7 @@ for (const h of Object.values(STORY_HOUSES)){
 // ---- the harbour (الميناء) at the east end of the corniche: a warehouse you can walk into, containers, a pier with launches ----
 // stage 14: the first block of the «حتة» corniche, its pier out into Anfoushi bay (fishing boats are there in real life too)
 const PORT = (([cx, cz]) => ({ cx, cz }))(RELOC(X0 + PITCH / 2, Z0 + PITCH / 2 + 4 * PITCH));
+const PORT_BOX = { crates: [], cont: [] };   // the warehouse crates and the quay containers: placed as real models in 19zzzzzzzzzzzzzz-real.js
 {
   const { cx, cz } = PORT, p = [], wx0 = cx - 15, wx1 = cx + 13, wz0 = cz - 15, wz1 = cz + 1, H = 8;
   PORT.shed = { x0: wx0, x1: wx1, z0: wz0, z1: wz1 }; PORT.door = new THREE.Vector3(cx - 1, .15, wz1 + 1.5); PORT.inside = new THREE.Vector3(cx - 1, .15, cz - 8);
@@ -150,9 +148,9 @@ const PORT = (([cx, cz]) => ({ cx, cz }))(RELOC(X0 + PITCH / 2, Z0 + PITCH / 2 +
   for (let x = wx0; x <= wx1; x += 1.2) box(p, .1, H, .5, x, H / 2, wz1 + .05, '#6b7783');
   box(p, wx1 - wx0 + 1, .3, wz1 - wz0 + 1, (wx0 + wx1) / 2, H + .15, (wz0 + wz1) / 2, '#5f6b77');
   // crates inside
-  for (let i = 0; i < 9; i++){ const x = wx0 + 3 + (i % 3) * 3.2, z = wz0 + 3 + Math.floor(i / 3) * 3.4; box(p, 1.8, 1.2 + (i % 2) * .6, 1.8, x, .75 + (i % 2) * .3, z, '#8a6a3a'); obstacles.push({ minX: x - .9, maxX: x + .9, minZ: z - .9, maxZ: z + .9 }); }
+  for (let i = 0; i < 9; i++){ const x = wx0 + 3 + (i % 3) * 3.2, z = wz0 + 3 + Math.floor(i / 3) * 3.4; PORT_BOX.crates.push([x, z, i]); obstacles.push({ minX: x - .9, maxX: x + .9, minZ: z - .9, maxZ: z + .9 }); }
   // containers along the quay
-  for (let i = 0; i < 5; i++){ const x = cx - 14 + i * 6.3, c = pick(['#c0392b', '#1f5fa8', '#2e7d32', '#e0a21a', '#6d4c41']); box(p, 6, 2.6, 2.5, x, 1.45, cz + 11, c); if (i % 2) box(p, 6, 2.6, 2.5, x, 4.05, cz + 11, pick(['#1f5fa8', '#c0392b'])); obstacles.push({ minX: x - 3, maxX: x + 3, minZ: cz + 9.75, maxZ: cz + 12.25 }); }
+  for (let i = 0; i < 5; i++){ const x = cx - 14 + i * 6.3; PORT_BOX.cont.push([x, cz + 11, i % 2]); obstacles.push({ minX: x - 3, maxX: x + 3, minZ: cz + 9.75, maxZ: cz + 12.25 }); }
   // the pier and its posts
   box(p, PIER.x1 - PIER.x0, .3, PIER.z1 - PIER.z0, (PIER.x0 + PIER.x1) / 2, 0, (PIER.z0 + PIER.z1) / 2, '#8a6a4a');
   for (let z = PIER.z0 + 2; z < PIER.z1; z += 4) for (const x of [PIER.x0, PIER.x1]) box(p, .35, 2.2, .35, x, -.6, z, '#5a4030');

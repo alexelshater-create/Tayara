@@ -101,7 +101,8 @@ const GAS = { pos: (() => { const [ox, oz] = RELOC(156, -38.6), [x, z] = freeSpo
 {
   const mat = new THREE.MeshStandardMaterial({ color: 0x2e6fb5, roughness: .5, metalness: .2 }), cap = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: .5, roughness: .4 });
   const cylGeo = new THREE.CylinderGeometry(.19, .19, .62, 12), g = new THREE.Group();
-  for (let i = 0; i < 6; i++){ const c = new THREE.Mesh(cylGeo, mat); c.position.set((i % 3) * .42 - .42, .31, -Math.floor(i / 3) * .42 - .9); g.add(c); }
+  for (let i = 0; i < 6; i++){ const c = new THREE.Mesh(cylGeo, mat); c.position.set((i % 3) * .42 - .42, .31, -Math.floor(i / 3) * .42 - .9); c.name = 'box:gas'; g.add(c); }
+  GAS.depot = g;
   g.position.set(GAS.pos.x, 0, GAS.pos.z); scene.add(g);
   const cy = new THREE.Group(); cy.add(new THREE.Mesh(cylGeo, mat)); const vlv = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .12, 8), cap); vlv.position.y = .37; cy.add(vlv); cy.visible = false; scene.add(cy); GAS.carry = cy;
   const sg = signSprite('🛢️', 'مستودع أنابيب'); sg.position.set(GAS.pos.x, 2.7, GAS.pos.z - 1.1);
@@ -116,9 +117,9 @@ const checkpoints = [];
 function addCheckpoint(x, z){ const car = makeCar('#f4f4f4', 'police'); car.position.copy(V(x, 0, z)); car.rotation.y = Math.PI/2; const c = { car, pos: V(x, 0, z), r: 10 }; checkpoints.push(c); return c; }
 function clearCheckpoints(){ for (const c of checkpoints) scene.remove(c.car); checkpoints.length = 0; }
 // wedding decorations
-const wedding = new THREE.Group(); wedding.visible = false; scene.add(wedding);
+const wedding = new THREE.Group(); wedding.visible = false; scene.add(wedding); const WED_CHAIRS = [];
 { const W = V(-72, .15, 33); const p = []; box(p, 8, .5, 3, W.x, .25, W.z + 5.5, '#7b1f3a'); box(p, 8, 3, .1, W.x, 1.8, W.z + 7, '#c2185b'); for (const s of [-1,1]) box(p, .5, 1.6, .5, W.x + s*3.2, 1.3, W.z + 5, '#111');
-  for (let r=0;r<3;r++) for (let c=0;c<6;c++) box(p, .44,.5,.44, W.x - 5 + c*2, .25, W.z - 2 - r*1.6, c%2 ? '#f2f0ea' : '#c9302c');
+  for (let r=0;r<3;r++) for (let c=0;c<6;c++) WED_CHAIRS.push([W.x - 5 + c*2, W.z - 2 - r*1.6, c%2]);   // real plastic chairs: 19zzzzzzzzzzzzzz-real.js
   const m = new THREE.Mesh(mergeGeometries(p), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 })); wedding.add(m);
   const bulbs = []; for (let i=0;i<40;i++){ const x = W.x - 14 + i*.7; bulbs.push({ x, y: 4.2 + Math.sin(i*.45)*.4, z: W.z }); bulbs.push({ x, y: 4.0 + Math.sin(i*.45)*.4, z: W.z - 6 }); }
   const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.2 }), bulbs.length);

@@ -40,7 +40,7 @@ const mergedMesh = (parts) => { const m = new THREE.Mesh(mergeGeometries(parts),
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.35, .72), new THREE.MeshStandardMaterial({ color: 0x223, emissive: 0x4a7ab8, emissiveIntensity: .9 })); screen.position.set(.2, 1.05, -2.67); lvlGroups[2].add(screen); room.userData.screen = screen; }
 { // level 3: AC, PlayStation, fridge, framed poster of طيارة
   const p = []; box(p, 1,.35,.25, -.5,2.5,-2.8, '#f4f4f0'); box(p, .4,.08,.3, .7,.55,-2.6, '#111'); box(p, .8,1.8,.7, 2.85,.9,1.8, '#e8ecef'); box(p, .03,.6,.03, 2.45,1.2,1.5, '#888');
-  lvlGroups[3].add(mergedMesh(p));
+  { const mm = mergedMesh(p); mm.name = 'box:room3'; lvlGroups[3].add(mm); }
   const frame = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.1), new THREE.MeshStandardMaterial({ map: dataTex(CH.hero.img.face) })); frame.position.set(-3.38, 1.7, 0); frame.rotation.y = Math.PI/2; lvlGroups[3].add(frame);
   const fb = new THREE.Mesh(new THREE.BoxGeometry(.04, 1.2, 1.0), new THREE.MeshStandardMaterial({ color: 0xd4a62a, metalness: .7, roughness: .3 })); fb.position.set(-3.42, 1.7, 0); lvlGroups[3].add(fb); }
 const HOUSE_SPOTS = { bed: new THREE.Vector3(5595.4, 0, 5599), wardrobe: new THREE.Vector3(5599.8, 0, 5598.2), table: new THREE.Vector3(5597.6, 0, 5599.6), tv: new THREE.Vector3(5597.2, 0, 5598.4), door: new THREE.Vector3(5597, 0, 5602.4) };

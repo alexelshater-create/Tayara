@@ -6,3 +6,4 @@ tools/models/
 # kept local: the friends source models (real people) and render previews
 tools/friends/
 previews/
+__pycache__/

@@ -10,9 +10,13 @@ const CLIP_NAMES = ['idle', 'look', 'walk', 'run', 'sprint', 'crouch', 'jump', '
   'pistolIdle', 'pistolWalk', 'pistolShoot', 'rifleIdle', 'rifleWalk', 'rifleRun', 'rifleFire', 'reload',
   'sit', 'sitTalk', 'standUp', 'talk', 'phone', 'wave', 'cheer', 'clap', 'argue', 'dance1', 'dance2', 'kneel',
   // stage 10: cars, falls, reactions, greeting and provoking
-  'carEnter', 'carExit', 'pullDriver', 'pulledOut', 'hitByCar', 'shoved', 'stumbleBack', 'trip', 'loseBalance', 'thrown', 'flyBack', 'terrified', 'filming', 'handshake', 'greet', 'taunt', 'insult', 'angry', 'push', 'coverIdle', 'stomp', 'groundKick'];
+  'carEnter', 'carExit', 'pullDriver', 'pulledOut', 'hitByCar', 'shoved', 'stumbleBack', 'trip', 'loseBalance', 'thrown', 'flyBack', 'terrified', 'filming', 'handshake', 'greet', 'taunt', 'insult', 'angry', 'push', 'coverIdle', 'stomp', 'groundKick',
+  // stage 21: real fighting, reactions by where the hit lands, falls that carry the body, the street's own walks and idles
+  'hookHead', 'hookBody', 'uppercut', 'elbow', 'bodyJab', 'knee', 'jabCross', 'boxIdle', 'dodgeSide', 'dodgeBack', 'grabSlam', 'hitHeadL', 'hitHeadM', 'hitHeadBig', 'hitStomach', 'hitStomachBig', 'hitSide', 'hitSideBig', 'hitBody', 'hitUppercut',
+  'koBack', 'koFront', 'fallFlat', 'deathBack', 'driving', 'honk', 'oldWalk', 'femWalk', 'textWalk', 'drunkWalk', 'injuredWalk', 'smoking', 'lookAround', 'standIdle', 'nervous', 'sitDrink', 'callOut', 'carryPerson'];
 const CLIPS = {}; let CLIPS_READY = false;
 const CLIP_CARRIED = ['climb', 'roll', 'knocked', 'dying', 'getUp'];
+const CLIP_RM = ['pulledOut', 'hitUppercut', 'koBack', 'koFront', 'fallFlat', 'deathBack', 'dodgeBack'];   // the body really travels with these (19zzzzzzzz-fight.js moves it)
 const CLIP_PINGPONG = ['phone', 'argue'];   // first and last frames differ: play forward then back
 // how fast each step clip walks at rate 1, in hip heights per second (measured from the planted foot)
 const CLIP_SPEED = { walk: 1.85, run: 4.14, sprint: 5.53, pistolWalk: 2.55, rifleWalk: 1.41, rifleRun: 3.12 };
@@ -23,7 +27,9 @@ if (store.get('ty_clips') !== '0') (async () => {
   await Promise.all(CLIP_NAMES.map(async n => {
     try { const j = await (await fetch(`assets/anims/${n}.json`)).json(); const T = {}; for (const k in j.tracks) T[k] = Float32Array.from(j.tracks[k]); CLIPS[n] = { fps: j.fps, n: j.frames, dur: j.dur, T };
       // clips where the game itself carries the character (up the ledge, along the roll): take out the clip's own travel
-      if (CLIP_CARRIED.includes(n) && T.hipsP){ const H = T.hipsP, F = j.frames; for (let f = 0; f < F; f++){ const k = f / (F - 1); for (let a = 0; a < 3; a++) H[f*3+a] -= (H[(F-1)*3+a] - H[a]) * k; } }
+      // (only along the ground for falls: the drop to the floor stays, or the body ended up lying in the air at standing height)
+      if (CLIP_RM.includes(n) && T.hipsP){ const H = T.hipsP, F = j.frames, rm = new Float32Array(F * 2); for (let f = 0; f < F; f++){ rm[f*2] = H[f*3] - H[0]; rm[f*2+1] = H[f*3+2] - H[2]; H[f*3] = H[0]; H[f*3+2] = H[2]; } CLIPS[n].rm = rm; }
+      if (CLIP_CARRIED.includes(n) && T.hipsP){ const H = T.hipsP, F = j.frames, axes = n === 'climb' ? [0, 1, 2] : [0, 2]; for (let f = 0; f < F; f++){ const k = f / (F - 1); for (const a of axes) H[f*3+a] -= (H[(F-1)*3+a] - H[a]) * k; } }
     }
     catch (e){ console.warn('clip failed', n); }
   }));

@@ -112,6 +112,7 @@ function ctBuildStop(st){
   const roof = new THREE.Mesh(new THREE.BoxGeometry(2.4, .1, 6), new THREE.MeshStandardMaterial({ color: col, roughness: .6 })); roof.position.set(.2, 2.9, 0); roof.castShadow = !LOW; g.add(roof);
   for (const zz of [-2.6, 2.6]){ const p = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 2.6, 6), CT_POLE); p.position.set(.9, 1.6, zz); g.add(p); }
   const bench = new THREE.Mesh(new THREE.BoxGeometry(.45, .45, 2.4), new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: .8 })); bench.position.set(.75, .55, 0); g.add(bench);
+  if (SFM.shelter){ for (const c of g.children.slice(2)) c.visible = false; for (const zz of [-2.1, 2.1]){ const m = sfGroup('shelter'); m.position.set(.45, .32, zz); g.add(m); } }   // the real shelter (box sweep)
   g.position.set(px, 0, pz); g.rotation.y = yaw; scene.add(g);
   const sx = px + Math.sin(yaw) * 3.2, sz = pz + Math.cos(yaw) * 3.2;
   glowSigns.push(signBoard(bigSign(st.name, st.blue ? '#173e86' : '#c99a00', '#ffffff', 640, 120, 56), sx, 3.25, sz, 2.6, .5, yaw + Math.PI / 2, .25));

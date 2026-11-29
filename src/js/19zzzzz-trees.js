@@ -60,6 +60,6 @@ function cityTrees(grp, ox, oz){
 if (CITY){ const _blT = cityBaseLayer; cityBaseLayer = function(grp, ox, oz){ _blT(grp, ox, oz); try { cityTrees(grp, ox, oz); } catch (e){ console.warn('trees', e); } }; }
 { const _ucT = updateCity; let tT = 0;
   updateCity = function(px, pz){ _ucT(px, pz); const now = performance.now(); if (now - tT < 300) return; tT = now;
-    const R = LOW ? 0 : GFX === 'high' ? 140 : 60;   // «خفيف»: the light stand-ins only
+    const R = LOW ? 35 : GFX === 'high' ? 140 : 60;   // «خفيف»: the light stand-ins only
     for (let i = TREES.groups.length - 1; i >= 0; i--){ const T = TREES.groups[i]; if (!T.grp.parent){ TREES.groups.splice(i, 1); continue; }
       const d = Math.hypot(T.c[0] - px, T.c[1] - pz), nearOn = !!T.near && d < R; if (T.near) T.near.visible = nearOn; T.far.visible = !nearOn; } }; }
