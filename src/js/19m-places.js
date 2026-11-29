@@ -67,7 +67,7 @@ function buildRoom(s){
   B(W, H, .15, 0, H / 2, -D / 2, s.wall); B(.15, H, D, -W / 2, H / 2, 0, s.wall); B(.15, H, D, W / 2, H / 2, 0, s.wall);
   B(W / 2 - .9, H, .15, -(W / 4 + .45), H / 2, D / 2, s.wall); B(W / 2 - .9, H, .15, W / 4 + .45, H / 2, D / 2, s.wall); B(1.8, H - 2.5, .15, 0, 2.5 + (H - 2.5) / 2, D / 2, s.wall);
   B(W, .12, .2, 0, .06, -D / 2 + .1, '#5a4a3a');
-  const solid = (w, d, x, z) => obstacles.push({ minX: ox + x - w / 2, maxX: ox + x + w / 2, minZ: oz + z - d / 2, maxZ: oz + z + d / 2 });
+  const solid = (w, d, x, z) => obstacles.push({ minX: ox + x - w / 2, maxX: ox + x + w / 2, minZ: oz + z - d / 2, maxZ: oz + z + d / 2, shopRoom: ox });   // tagged: stage 19's real rooms take these out
   const counter = (x, z, w = 4.6, c = '#7a4f2c') => { B(w, 1, .8, x, .5, z, c); B(w + .1, .06, .9, x, 1.03, z, '#d8d0c0'); solid(w, .8, x, z); };
   const shelves = (z, cols, w = W - 1.2) => { B(w, 2.6, .45, 0, 1.3, z, '#8a6a4a'); solid(w, .45, 0, z); for (let r = 0; r < 4; r++){ B(w, .05, .45, 0, .35 + r * .62, z, '#6a4a2a'); for (let x = -w / 2 + .3; x < w / 2 - .2; x += .34) if (rng() < .85) B(.26, .36, .3, x, .55 + r * .62, z + .02, pick(cols)); } };
   const table = (x, z) => { C(.5, .5, .05, x, .74, z, '#e8e2d4'); C(.05, .05, .72, x, .36, z, '#444'); for (const a of [0, Math.PI]) B(.42, .45, .42, x + Math.sin(a) * .85, .23, z + Math.cos(a) * .85, '#5a7a5a'); };
@@ -106,9 +106,10 @@ function buildRoom(s){
       B(2.6, 2.2, 1.6, 3.2, 1.1, -3.1, '#9a4a2a'); glow.push(['oven', '#ff7a1a', 3.2, .9, -2.28, 1.2, .6]); counter(-1.4, -1.8, 4.2, '#b3121f'); s.counter.set(ox - 1.4, 0, oz - 1.8); s.keeperAt.set(ox - 1.4, .15, oz - 2.7);
       table(-2.8, 1.6); table(1.6, 1.4); break;
   }
-  const m = new THREE.Mesh(mergeGeometries(p), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 })); m.receiveShadow = true; scene.add(m);
-  for (const [kind, c, x, y, z, w, h] of glow){ const g = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: kind === 'oven' ? 1.6 : 1 })); g.position.set(ox + x, y, oz + z); scene.add(g); }
-  const sign = signBoard(bigSign(`${s.name.replace(/\s*\(جوه\)/, '')}`, s.color, '#fff8e0', 768, 140, 62), ox, 2.95, oz - D / 2 + .09, 4.2, .77, 0, .4); void sign;
+  const rg = new THREE.Group(); scene.add(rg); s.roomGrp = rg;   // the drawn room (stage 19 hides it when the real one is built)
+  const m = new THREE.Mesh(mergeGeometries(p), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 })); m.receiveShadow = true; rg.add(m);
+  for (const [kind, c, x, y, z, w, h] of glow){ const g = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: kind === 'oven' ? 1.6 : 1 })); g.position.set(ox + x, y, oz + z); rg.add(g); }
+  const sign = signBoard(bigSign(`${s.name.replace(/\s*\(جوه\)/, '')}`, s.color, '#fff8e0', 768, 140, 62), ox, 2.95, oz - D / 2 + .09, 4.2, .77, 0, .4); scene.remove(sign); rg.add(sign); s.roomSign = sign;
   s.doorIn = new THREE.Vector3(ox, 0, oz + D / 2 - .6);
 }
 // ---- going in and out ----

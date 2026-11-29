@@ -5531,7 +5531,7 @@ function buildRoom(s){
   B(W, H, .15, 0, H / 2, -D / 2, s.wall); B(.15, H, D, -W / 2, H / 2, 0, s.wall); B(.15, H, D, W / 2, H / 2, 0, s.wall);
   B(W / 2 - .9, H, .15, -(W / 4 + .45), H / 2, D / 2, s.wall); B(W / 2 - .9, H, .15, W / 4 + .45, H / 2, D / 2, s.wall); B(1.8, H - 2.5, .15, 0, 2.5 + (H - 2.5) / 2, D / 2, s.wall);
   B(W, .12, .2, 0, .06, -D / 2 + .1, '#5a4a3a');
-  const solid = (w, d, x, z) => obstacles.push({ minX: ox + x - w / 2, maxX: ox + x + w / 2, minZ: oz + z - d / 2, maxZ: oz + z + d / 2 });
+  const solid = (w, d, x, z) => obstacles.push({ minX: ox + x - w / 2, maxX: ox + x + w / 2, minZ: oz + z - d / 2, maxZ: oz + z + d / 2, shopRoom: ox });   // tagged: stage 19's real rooms take these out
   const counter = (x, z, w = 4.6, c = '#7a4f2c') => { B(w, 1, .8, x, .5, z, c); B(w + .1, .06, .9, x, 1.03, z, '#d8d0c0'); solid(w, .8, x, z); };
   const shelves = (z, cols, w = W - 1.2) => { B(w, 2.6, .45, 0, 1.3, z, '#8a6a4a'); solid(w, .45, 0, z); for (let r = 0; r < 4; r++){ B(w, .05, .45, 0, .35 + r * .62, z, '#6a4a2a'); for (let x = -w / 2 + .3; x < w / 2 - .2; x += .34) if (rng() < .85) B(.26, .36, .3, x, .55 + r * .62, z + .02, pick(cols)); } };
   const table = (x, z) => { C(.5, .5, .05, x, .74, z, '#e8e2d4'); C(.05, .05, .72, x, .36, z, '#444'); for (const a of [0, Math.PI]) B(.42, .45, .42, x + Math.sin(a) * .85, .23, z + Math.cos(a) * .85, '#5a7a5a'); };
@@ -5570,9 +5570,10 @@ function buildRoom(s){
       B(2.6, 2.2, 1.6, 3.2, 1.1, -3.1, '#9a4a2a'); glow.push(['oven', '#ff7a1a', 3.2, .9, -2.28, 1.2, .6]); counter(-1.4, -1.8, 4.2, '#b3121f'); s.counter.set(ox - 1.4, 0, oz - 1.8); s.keeperAt.set(ox - 1.4, .15, oz - 2.7);
       table(-2.8, 1.6); table(1.6, 1.4); break;
   }
-  const m = new THREE.Mesh(mergeGeometries(p), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 })); m.receiveShadow = true; scene.add(m);
-  for (const [kind, c, x, y, z, w, h] of glow){ const g = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: kind === 'oven' ? 1.6 : 1 })); g.position.set(ox + x, y, oz + z); scene.add(g); }
-  const sign = signBoard(bigSign(`${s.name.replace(/\s*\(جوه\)/, '')}`, s.color, '#fff8e0', 768, 140, 62), ox, 2.95, oz - D / 2 + .09, 4.2, .77, 0, .4); void sign;
+  const rg = new THREE.Group(); scene.add(rg); s.roomGrp = rg;   // the drawn room (stage 19 hides it when the real one is built)
+  const m = new THREE.Mesh(mergeGeometries(p), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 })); m.receiveShadow = true; rg.add(m);
+  for (const [kind, c, x, y, z, w, h] of glow){ const g = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: kind === 'oven' ? 1.6 : 1 })); g.position.set(ox + x, y, oz + z); rg.add(g); }
+  const sign = signBoard(bigSign(`${s.name.replace(/\s*\(جوه\)/, '')}`, s.color, '#fff8e0', 768, 140, 62), ox, 2.95, oz - D / 2 + .09, 4.2, .77, 0, .4); scene.remove(sign); rg.add(sign); s.roomSign = sign;
   s.doorIn = new THREE.Vector3(ox, 0, oz + D / 2 - .6);
 }
 // ---- going in and out ----
@@ -10142,6 +10143,583 @@ if (CITY){ const _blT = cityBaseLayer; cityBaseLayer = function(grp, ox, oz){ _b
     for (let i = TREES.groups.length - 1; i >= 0; i--){ const T = TREES.groups[i]; if (!T.grp.parent){ TREES.groups.splice(i, 1); continue; }
       const d = Math.hypot(T.c[0] - px, T.c[1] - pz), nearOn = !!T.near && d < R; if (T.near) T.near.visible = nearOn; T.far.visible = !nearOn; } }; }
 
+// ---- 19zzzzzz-interiors.js ----
+// ================= stage 19: inside — the café and the five shops, real rooms in two styles =================
+// Every café / barber / koshari / cane-juice / pharmacy / supermarket you walk into is a real room furnished with
+// Poly Haven models (CC0, assets/props/ph) and the Sketchfab shop racks (sf3): «بلدي» (Bahary, Manshiya, Attarin,
+// Karmouz, Moharram Bey, Raml…) — terrazzo, plaster, wood, shutters, a bare bulb; «حديث» (Smouha, Stanley, Rushdy,
+// Gleem, Sporting…) — white ceramic, a glass front, LED panels. Each copy is a little different (wall colour, how the
+// tables stand, the pictures, its name and its owner). A room is built when you go in (behind the fade) and its
+// furniture's solid boxes are only there while you are inside.
+const PHM = {};
+const PH_FIX = { 'steel-frame-shelves-01': .1 };   // came in 10× too big
+const PH_NAMES = ['bar-chair-round-01', 'barbershopchair-01', 'brass-pot-01', 'caged-hanging-light', 'cardboard-box-01', 'cashregister-01', 'ceiling-fan', 'chandelier-01', 'coffee-table-round-01',
+  'electric-stove', 'hanging-picture-frame-01', 'hanging-picture-frame-02', 'jug-01', 'lightbulb-01', 'long-life-food', 'medical-box', 'metal-stool-01', 'metal-stool-02', 'modern-ceiling-lamp-01',
+  'mounted-fluorescent-lights', 'old-bed-frame', 'ornate-mirror-01', 'painted-wooden-cabinet', 'painted-wooden-chair-01', 'painted-wooden-nightstand', 'painted-wooden-shelves',
+  'plastic-monobloc-chair-01', 'pot-enamel-01', 'potted-plant-01', 'round-wooden-table-01', 'round-wooden-table-02', 'russian-food-cans-01', 'shelf-01', 'sofa-02', 'steel-frame-shelves-01',
+  'steel-frame-shelves-02', 'tea-set-01', 'television-01', 'television-02', 'vintage-radio-transceiver', 'wall-clock', 'wooden-display-shelves-01', 'woodenchair-01', 'woodentable-01'];
+const PH_WAIT = {};   // name -> promise (loading or loaded)
+let PH_LD = null;
+function phNeed(names){
+  return Promise.all(names.map(n => PH_WAIT[n] ||= (async () => {
+    try {
+      if (!PH_LD){ const { GLTFLoader } = await import('three/addons/GLTFLoader.js'); PH_LD = new GLTFLoader(); }
+      const g = await PH_LD.loadAsync(n === 'hookah' ? 'assets/props/hookah.glb' : `assets/props/ph/${n}.glb`), k = PH_FIX[n] || 1; g.scene.updateMatrixWorld(true);
+      const parts = []; g.scene.traverse(o => { if (!o.isMesh) return; const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); if (k !== 1) geo.scale(k, k, k); geo.computeBoundingBox();
+        for (const m of (Array.isArray(o.material) ? o.material : [o.material])){ if (m.map) m.map.anisotropy = 4; } parts.push({ geo, mat: o.material }); });
+      const bb = new THREE.Box3(); for (const p of parts) bb.union(p.geo.boundingBox); PHM[n] = { parts, bb };
+    } catch (e){ console.warn('interior model', n, e); }
+  })()));
+}
+// the stage 19 set (the café, the five shops and طيارة's room) comes in the background after the start; the rest when a room needs it
+const phLoad = () => phNeed(PH_NAMES.concat(['hookah']));
+setTimeout(phLoad, 7000);
+const FURN = {}, ROOM_NEEDS = {};   // more kinds of rooms (stage 20): FURN[kind](ctx) furnishes, ROOM_NEEDS[kind] lists its models   // after the start, in the background (they are only needed indoors)
+
+// ---------- the rooms' own surfaces (drawn, so nothing more to download) ----------
+const IT = (() => {
+  const T = {};
+  const tex = (w, h, fn) => makeTex(w, h, fn);
+  T.terrazzo = tex(256, 256, (g, w, h) => { g.fillStyle = '#cbbfa8'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++){ g.fillStyle = ['#8a7a64', '#e8e0d0', '#6a5f52', '#b5a58c', '#9a2f2f'][i % 5]; const s = Math.random() * 3 + .6; g.fillRect(Math.random() * w, Math.random() * h, s, s); }
+    g.strokeStyle = 'rgba(60,50,40,.35)'; g.lineWidth = 2; for (let i = 0; i <= 2; i++){ g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, h); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); } });
+  T.ceramic = tex(256, 256, (g, w, h) => { g.fillStyle = '#eceae6'; g.fillRect(0, 0, w, h); grain(g, w, h, 900, .04); g.strokeStyle = 'rgba(150,150,150,.55)'; g.lineWidth = 2; for (let i = 0; i <= 2; i++){ g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, h); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); } });
+  T.checker = tex(256, 256, (g, w, h) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++){ g.fillStyle = (x + y) % 2 ? '#2a2826' : '#e6e0d4'; g.fillRect(x * 64, y * 64, 64, 64); } grain(g, w, h, 3000, .08); });
+  T.wood = tex(256, 256, (g, w, h) => { for (let i = 0; i < 8; i++){ g.fillStyle = ['#7a5232', '#6e4a2c', '#835a38'][i % 3]; g.fillRect(0, i * 32, w, 32); g.strokeStyle = 'rgba(30,18,8,.35)'; g.beginPath(); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); } for (let i = 0; i < 160; i++){ g.strokeStyle = 'rgba(40,24,10,.12)'; g.beginPath(); const y = Math.random() * h; g.moveTo(0, y); g.bezierCurveTo(w / 3, y + 4, w * 2 / 3, y - 4, w, y + 2); g.stroke(); } });
+  T.wtiles = tex(256, 256, (g, w, h) => { g.fillStyle = '#f2f2ee'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(140,150,150,.6)'; g.lineWidth = 2; for (let i = 0; i <= 8; i++){ g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.stroke(); g.beginPath(); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); } grain(g, w, h, 600, .05); });
+  T.ceiling = tex(128, 128, (g, w, h) => { g.fillStyle = '#e9e5dc'; g.fillRect(0, 0, w, h); grain(g, w, h, 900, .05); });
+  const PC = {}; T.plaster = c => PC['p' + c] ||= tex(256, 256, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); grain(g, w, h, 5000, .07);
+    for (let i = 0; i < 6; i++){ const x = Math.random() * w, y = Math.random() * h, r = 20 + Math.random() * 40, gr = g.createRadialGradient(x, y, 2, x, y, r); gr.addColorStop(0, 'rgba(90,70,40,.18)'); gr.addColorStop(1, 'rgba(90,70,40,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    g.strokeStyle = 'rgba(60,45,30,.25)'; for (let i = 0; i < 3; i++){ g.beginPath(); let x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); for (let k = 0; k < 5; k++){ x += Math.random() * 20 - 10; y += Math.random() * 18; g.lineTo(x, y); } g.stroke(); } });
+  T.paint = c => PC['c' + c] ||= tex(128, 128, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); grain(g, w, h, 700, .025); });
+  return T;
+})();
+const IMAT = {};
+const imat = (k, map, o = {}) => IMAT[k] ||= new THREE.MeshStandardMaterial({ map, roughness: o.r ?? .85, metalness: o.m ?? 0, color: o.c ?? 0xffffff, emissive: o.e ?? 0, emissiveIntensity: o.ei ?? 0, transparent: !!o.t, opacity: o.op ?? 1 });
+// a flat piece with its texture repeated per metre (tile = metres per texture)
+function iQuad(grp, mat, w, h, x, y, z, rx, ry, tile){ const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / tile, uv.getY(i) * h / tile); const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); grp.add(m); return m; }
+function iBox(grp, mat, w, h, d, x, y, z, ry = 0){ const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = ry; grp.add(m); return m; }
+// put a model in the room; returns its footprint box (for the solid parts)
+function phPut(grp, n, x, y, z, ry = 0, s = 1, solid = true){
+  const M = PHM[n]; if (!M) return null; const g = new THREE.Group(); for (const p of M.parts){ const m = new THREE.Mesh(p.geo, p.mat); m.userData.shared = true; g.add(m); } g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(s); grp.add(g);
+  if (solid){ g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g); if (b.max.y - y > .35 && b.min.y - y < 1.6) INT.solids.push({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, h: b.max.y - y < .9 ? b.max.y - y : undefined, intr: true }); }
+  return g;
+}
+const sfPut = (grp, n, x, y, z, ry = 0, s = 1) => { const P = SFM[n]; if (!P) return null; const g = new THREE.Group(); for (const p of P){ const m = new THREE.Mesh(p.geo, p.mat); m.userData.shared = true; g.add(m); } g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(s); grp.add(g); g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g); INT.solids.push({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, intr: true }); return g; };
+
+// ---------- which style a place is: by its district ----------
+const OLD_H = new Set(['bahary', 'manshiya', 'attarin', 'karmouz', 'moharram', 'raml']);
+function styleAt(x, z){ const d = typeof cityDistrict === 'function' ? cityDistrict(x, z) : null; if (!d) return 'old'; return OLD_H.has(d.h) ? 'old' : 'modern'; }
+const seedRng = s => { let a = (Math.abs(Math.floor(s)) % 2147483646) + 1; return () => (a = (a * 16807) % 2147483647) / 2147483647; };
+const WALLS = { old: ['#c9d6c0', '#e2cfa3', '#b9cbd6', '#d8b9a0', '#cfc6a8', '#a9c4b5'], modern: ['#f3f1ec', '#e9eef0', '#f1ebe2', '#e6ece6'] };
+
+// ---------- one room: shell, light, furniture by trade ----------
+const INT = { grp: null, key: '', solids: [], kinds: new Set(['cafe', 'barber', 'koshari', 'juice', 'pharmacy', 'market']) };
+function intShell(g, W, D, H, st, rnd, kind){
+  const wallC = WALLS[st][Math.floor(rnd() * WALLS[st].length)];
+  const floor = st === 'old' ? (kind === 'barber' && rnd() < .5 ? imat('chk', IT.checker) : imat('terr', IT.terrazzo)) : imat('cer', IT.ceramic, { r: .35 });
+  const wall = imat('wall' + st + wallC, st === 'old' ? IT.plaster(wallC) : IT.paint(wallC), { r: st === 'old' ? .95 : .8 });   // one per colour, kept (no new texture each visit)
+  iQuad(g, floor, W, D, 0, .001, 0, -Math.PI / 2, 0, st === 'old' ? 1.2 : 1.2);
+  iQuad(g, imat('ceil', IT.ceiling, { r: 1 }), W, D, 0, H, 0, Math.PI / 2, 0, 2);
+  iQuad(g, wall, W, H, 0, H / 2, -D / 2, 0, 0, 3); iQuad(g, wall, D, H, -W / 2, H / 2, 0, 0, Math.PI / 2, 3); iQuad(g, wall, D, H, W / 2, H / 2, 0, 0, -Math.PI / 2, 3);
+  // the front: the door in the middle; old = wall with two shuttered windows, modern = a glass shop front
+  for (const sx of [-1, 1]){ const w = W / 2 - .9, cx = sx * (W / 4 + .45);
+    if (st === 'old'){ iQuad(g, wall, w, H, cx, H / 2, D / 2, 0, Math.PI, 3);
+      const win = iQuad(g, imat('winO', null, { c: 0xbfd8e8, e: 0x9fc4e0, ei: .9 }), 1.3, 1.3, cx, 1.7, D / 2 - .02, 0, Math.PI, 1); void win;
+      for (const s2 of [-1, 1]){ const sh = iBox(g, imat('shut', IT.wood, { c: 0x5e7f4a }), .65, 1.45, .05, cx + s2 * 1.05, 1.7, D / 2 - .06); sh.rotation.y = s2 * .25; } }
+    else { iQuad(g, imat('glass', null, { c: 0xcfe6f0, e: 0xa8d4ea, ei: .7, r: .05, m: .2 }), w, H - .5, cx, (H - .5) / 2 + .25, D / 2, 0, Math.PI, 1);
+      iBox(g, imat('alu', null, { c: 0x9aa3a8, m: .8, r: .3 }), w, .1, .1, cx, .25, D / 2 - .05); iBox(g, imat('alu', null), w, .1, .1, cx, H - .25, D / 2 - .05); } }
+  iQuad(g, wall, 1.8, H - 2.5, 0, 2.5 + (H - 2.5) / 2, D / 2, 0, Math.PI, 3);
+  // the lower part of the walls: wood (old) or white tiles (food and juice, both styles)
+  const lowerM = kind === 'koshari' || kind === 'juice' || (st === 'modern' && kind === 'pharmacy') ? imat('wt', IT.wtiles, { r: .3 }) : st === 'old' ? imat('wood', IT.wood) : null;
+  if (lowerM){ const LH = 1.2; iQuad(g, lowerM, W, LH, 0, LH / 2, -D / 2 + .01, 0, 0, 1); iQuad(g, lowerM, D, LH, -W / 2 + .01, LH / 2, 0, 0, Math.PI / 2, 1); iQuad(g, lowerM, D, LH, W / 2 - .01, LH / 2, 0, 0, -Math.PI / 2, 1); }
+  // the light fittings: bulbs / caged light (old), fluorescent panels or pendants (modern)
+  const lights = st === 'old' ? (kind === 'cafe' ? [['ceiling-fan', -2.2, 0], ['ceiling-fan', 2.2, 0], ['lightbulb-01', 0, -1.5]] : [['caged-hanging-light', 0, -.5], ['lightbulb-01', 2.8, 1.5]])
+    : [['mounted-fluorescent-lights', -2.4, -1], ['mounted-fluorescent-lights', 2.4, -1], ['mounted-fluorescent-lights', 0, 1.6]];
+  for (const [n, x, z] of lights){ const M = PHM[n]; if (!M) continue; const hgt = M.bb.max.y - M.bb.min.y; phPut(g, n, x, H - hgt, z, 0, 1, false); }
+  if (st === 'old') iBox(g, imat('bulbG', null, { c: 0xffffff, e: 0xfff2c8, ei: 3 }), .09, .12, .09, 0, H - .55, -1.5);
+  return { wallC };
+}
+function intFurnish(g, W, D, H, kind, st, rnd, s){
+  const back = -D / 2 + .45, R = (a, b) => a + rnd() * (b - a);
+  const frames = () => { for (const [x, n] of [[-3.2, 'hanging-picture-frame-01'], [3.2, 'hanging-picture-frame-02']]) if (rnd() < .8) phPut(g, n, x, 1.6, -D / 2 + .03, 0, .9, false); };
+  const clock = (x, y, z, ry = 0) => phPut(g, 'wall-clock', x, y, z, ry, 1, false);
+  let counter = [0, back + .9], keeper = [0, back + .3];
+  switch (kind){
+    case 'cafe': {
+      // the نصبة (tea station) at the back left: a counter, the brass pot and kettle, the tea set, glasses on a shelf
+      const cx = -3, cz = back + .55; iBox(g, imat('ctr' + st, st === 'old' ? IT.wood : IT.paint('#3a3f44'), { r: .6 }), 2.6, 1, .8, cx, .5, cz); iBox(g, imat('marb', IT.ceramic, { c: 0xe8e2d6, r: .25 }), 2.7, .05, .9, cx, 1.02, cz);
+      INT.solids.push({ minX: s.room.x + cx - 1.35, maxX: s.room.x + cx + 1.35, minZ: s.room.z + cz - .45, maxZ: s.room.z + cz + .45, intr: true });
+      phPut(g, 'tea-set-01', cx + .4, 1.05, cz, 0, 1, false); phPut(g, 'brass-pot-01', cx - .7, 1.05, cz, 0, 1, false); phPut(g, 'jug-01', cx + 1, 1.05, cz - .1, 0, 1, false);
+      phPut(g, st === 'old' ? 'painted-wooden-shelves' : 'steel-frame-shelves-02', cx, 0, -D / 2 + .25, 0, 1);
+      // the TV high on the back wall (the match), the clock, the pictures
+      phPut(g, st === 'old' ? 'television-01' : 'television-02', 2.6, 2.1, -D / 2 + .35, 0, st === 'old' ? 1 : 1.6, false); iBox(g, imat('brk', null, { c: 0x333333 }), .7, .05, .4, 2.6, 2.08, -D / 2 + .25);
+      clock(-.2, 2.5, -D / 2 + .03); frames();
+      // tables and chairs (a little different every time), a shisha by some of them
+      const T = st === 'old' ? ['round-wooden-table-02', 'painted-wooden-chair-01'] : ['coffee-table-round-01', 'metal-stool-02'];
+      const spots = [[-2.6, .6], [0, 1.2], [2.6, .4], [-.8, -1.4], [1.8, -1.6], [-2.8, 2.4], [2.6, 2.6]];
+      for (const [x0, z0] of spots){ if (rnd() < .18) continue; const x = x0 + R(-.3, .3), z = z0 + R(-.2, .2);
+        phPut(g, T[0], x, 0, z, R(0, 6.28), st === 'old' ? 1 : .55);
+        for (const a of [0, Math.PI, ...(rnd() < .4 ? [Math.PI / 2] : [])]){ const ax = x + Math.sin(a) * .75, az = z + Math.cos(a) * .75; phPut(g, T[1], ax, 0, az, a + Math.PI + R(-.2, .2), 1); }
+        if (st === 'old' && rnd() < .45) phPut(g, 'hookah', x + .55, 0, z - .45, R(0, 6.28), 1, false); }
+      counter = [cx, cz + .7]; keeper = [cx, cz - .05 - .3]; break; }
+    case 'barber': {
+      // two (or three) barber chairs facing the mirror wall, the waiting chairs by the window, the radio
+      const n = rnd() < .5 ? 2 : 3;
+      for (let i = 0; i < n; i++){ const x = -3 + i * 2.2; phPut(g, 'barbershopchair-01', x, 0, back + 1.2, Math.PI, 1);
+        if (st === 'old') phPut(g, 'ornate-mirror-01', x, 1.1, -D / 2 + .03, 0, 1.3, false);
+        else { iBox(g, imat('mirror', null, { c: 0xe8f2f6, e: 0x9fb8c4, ei: .55, m: 1, r: .02 }), 1.6, 1.3, .03, x, 1.7, -D / 2 + .04); iBox(g, imat('mframe', null, { c: 0x222222, m: .6, r: .3 }), 1.7, 1.4, .02, x, 1.7, -D / 2 + .025); }
+        iBox(g, imat('ledge', st === 'old' ? IT.wood : null, { c: st === 'old' ? 0xffffff : 0xf4f4f4 }), 1.6, .05, .35, x, 1.0, -D / 2 + .2); phPut(g, 'jug-01', x + .5, 1.03, -D / 2 + .2, 0, .6, false); }
+      for (let i = 0; i < 3; i++) phPut(g, st === 'old' ? 'painted-wooden-chair-01' : 'metal-stool-02', 2.9 + (i % 2) * .1, 0, 1.6 - i * .75, -Math.PI / 2, 1);
+      phPut(g, 'vintage-radio-transceiver', 3.9, 1.03, back + .2, 0, .8, false); iBox(g, imat('ledge', null), 1.2, .05, .4, 3.9, 1.0, back + .2);
+      if (st === 'modern') phPut(g, 'potted-plant-01', 4.3, 0, 3.2, 0, .9);
+      clock(0, 2.6, -D / 2 + .03); frames();
+      counter = [3.9, back + .9]; keeper = [-3, back + 1.9]; break; }
+    case 'koshari': {
+      // the counter with the big pots (rice, macaroni, lentils, sauce), the menu board, tables
+      const cz = back + .7; iBox(g, imat('steel', null, { c: 0xb8bec2, m: .7, r: .35 }), 5.2, 1, .9, 0, .5, cz); INT.solids.push({ minX: s.room.x - 2.6, maxX: s.room.x + 2.6, minZ: s.room.z + cz - .45, maxZ: s.room.z + cz + .45, intr: true });
+      for (let i = 0; i < 4; i++) phPut(g, 'pot-enamel-01', -1.8 + i * 1.2, 1.0, cz - .1, R(0, 6), 2.6, false);
+      phPut(g, 'cashregister-01', 2.3, 1.0, cz + .1, 0, .8, false);
+      const mb = IT.menu ||= makeTex(512, 256, (c, w, h) => { c.fillStyle = '#7a1f12'; c.fillRect(0, 0, w, h); arText(c, 'كشري', w / 2, 46, 52, '#ffd54f'); const L = [['صغير', '١٥'], ['وسط', '٢٠'], ['كبير', '٣٠'], ['أرز بلبن', '٨']]; L.forEach(([a, b], i) => { arText(c, a, w * .7, 100 + i * 38, 30, '#fff8e0'); arText(c, b + ' ج', w * .25, 100 + i * 38, 30, '#fff8e0'); }); });
+      iQuad(g, IMAT.menu ||= new THREE.MeshStandardMaterial({ map: mb, emissive: 0xffffff, emissiveMap: mb, emissiveIntensity: .35 }), 2.4, 1.2, 0, 2.4, -D / 2 + .03, 0, 0, 2.4);
+      for (const [x, z] of [[-2.6, 1.2], [0, 1.6], [2.6, 1.2]]){ if (rnd() < .15) continue; phPut(g, 'woodentable-01', x, 0, z, Math.PI / 2, .7);
+        for (const sx of [-1, 1]) phPut(g, st === 'old' ? 'plastic-monobloc-chair-01' : 'metal-stool-02', x + sx * .8, 0, z, sx > 0 ? -Math.PI / 2 : Math.PI / 2, 1); }
+      counter = [0, cz + .8]; keeper = [0, cz - .75]; break; }
+    case 'juice': {
+      // the cane press, cane standing in a corner, the glasses, the fridge, the fruit
+      const cz = back + .7; iBox(g, imat('steel', null), 4.2, 1, .9, .6, .5, cz); INT.solids.push({ minX: s.room.x - 1.5, maxX: s.room.x + 2.7, minZ: s.room.z + cz - .45, maxZ: s.room.z + cz + .45, intr: true });
+      iBox(g, imat('press', null, { c: 0x8c969c, m: .8, r: .3 }), .9, .9, .6, -.8, 1.45, cz); iBox(g, imat('pressW', null, { c: 0x2a2a2a, m: .6, r: .4 }), .5, .5, .65, -.8, 1.55, cz);
+      for (let i = 0; i < 26; i++){ const c = new THREE.Mesh(new THREE.CylinderGeometry(.02, .025, 2.2, 6), imat('cane', null, { c: i % 3 ? 0x6f9a32 : 0x86ad45 })); c.position.set(-4.3 + (i % 6) * .08, 1.1, back + .2 + Math.floor(i / 6) * .08); c.rotation.z = (i % 5 - 2) * .03; g.add(c); }
+      for (let i = 0; i < 8; i++){ const gl = new THREE.Mesh(new THREE.CylinderGeometry(.04, .035, .13, 10), imat('jglass', null, { c: i % 2 ? 0xb5c96a : 0xd8e0a0, t: true, op: .8, r: .1 })); gl.position.set(1 + i * .16, 1.07, cz + .2); g.add(gl); }
+      iBox(g, imat('fridge', null, { c: 0xeef2f4, r: .3 }), 1.1, 2, .8, 3.8, 1, back + .3); iBox(g, imat('fglass', null, { c: 0xbfe0ee, e: 0x9ad0ea, ei: .6, r: .1 }), .9, 1.6, .02, 3.8, 1.1, back + .71);
+      INT.solids.push({ minX: s.room.x + 3.25, maxX: s.room.x + 4.35, minZ: s.room.z + back - .1, maxZ: s.room.z + back + .7, intr: true });
+      for (let i = 0; i < 2; i++) phPut(g, st === 'old' ? 'painted-wooden-chair-01' : 'bar-chair-round-01', -2.5 + i * 1.2, 0, 2.2, Math.PI, 1);
+      counter = [.6, cz + .8]; keeper = [.6, cz - .75]; break; }
+    case 'pharmacy': {
+      // shelves of medicine all along the back and sides, the counter, the green cross
+      const sh = st === 'old' ? 'wooden-display-shelves-01' : 'steel-frame-shelves-02';
+      for (let i = 0; i < 4; i++){ const x = -3.6 + i * 2.4; phPut(g, sh, x, 0, -D / 2 + .3, st === 'old' ? -Math.PI / 2 : 0, 1);   // the wooden one stands sideways in its file
+        for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) phPut(g, k % 2 ? 'medical-box' : 'long-life-food', x - .35 + k * .35, .35 + r * .45, -D / 2 + .3, 0, .55, false); }
+      for (const z of [-1.2, 1]) phPut(g, sh, -W / 2 + .3, 0, z, st === 'old' ? 0 : Math.PI / 2, 1);
+      const cz = back + 1.6; iBox(g, imat('pctr', null, { c: st === 'old' ? 0x7a5232 : 0xf4f4f0, r: .5 }), 4, 1, .7, 1, .5, cz); INT.solids.push({ minX: s.room.x - 1, maxX: s.room.x + 3, minZ: s.room.z + cz - .35, maxZ: s.room.z + cz + .35, intr: true });
+      phPut(g, 'cashregister-01', 2.2, 1, cz, 0, .8, false); phPut(g, 'medical-box', .4, 1, cz, .3, .7, false);
+      const cr = IT.cross ||= makeTex(128, 128, (c) => { c.fillStyle = '#18a65a'; c.fillRect(44, 8, 40, 112); c.fillRect(8, 44, 112, 40); });
+      iQuad(g, imat('cross', cr, { t: true, e: 0x1faa59, ei: 1.2 }), .8, .8, 0, 2.75, -D / 2 + .03, 0, 0, .8);
+      if (st === 'modern') phPut(g, 'potted-plant-01', 4.3, 0, 3.2, 0, .9);
+      counter = [1, cz + .75]; keeper = [1, cz - .7]; break; }
+    case 'market': {
+      // rows of shelves (the real mini-market racks), the fridge wall, the till by the door, boxes
+      for (const x of [-2.2, .4]) for (const z of [-1.2, .4]) sfPut(g, 'shop-shelf', x, 0, z, Math.PI / 2, 1);
+      sfPut(g, 'grocery-rack', 3.2, 0, -D / 2 + .3, 0, 1); sfPut(g, 'grocery-rack', -3.6, 0, -D / 2 + .3, 0, 1);
+      iBox(g, imat('fridge', null), 3, 2.1, .8, -.2, 1.05, -D / 2 + .45); iBox(g, imat('fglass', null), 2.8, 1.7, .02, -.2, 1.15, -D / 2 + .86);
+      INT.solids.push({ minX: s.room.x - 1.7, maxX: s.room.x + 1.3, minZ: s.room.z - D / 2, maxZ: s.room.z - D / 2 + .85, intr: true });
+      const cx = 3.2, cz = 2.2; if (!sfPut(g, 'shop-counter', cx, 0, cz, -Math.PI / 2, 1)) iBox(g, imat('pctr', null), 1.6, 1, .7, cx, .5, cz);
+      phPut(g, 'cashregister-01', cx, 1.05, cz, -Math.PI / 2, .7, false);
+      for (let i = 0; i < 4; i++) phPut(g, 'cardboard-box-01', -4.2 + (i % 2) * .55, Math.floor(i / 2) * .34, 2.9, R(0, 1), 1);
+      counter = [cx - 1, cz]; keeper = [cx + .7, cz]; break; }
+    default: if (FURN[kind]){ const r = FURN[kind]({ g, W, D, H, st, rnd, s, R, back, frames, clock }) || {}; if (r.counter) counter = r.counter; if (r.keeper) keeper = r.keeper; }
+  }
+  return { counter, keeper };
+}
+// build (or rebuild) the room of a shop for this visit
+function intBuild(s){
+  const st = s.style || 'old', key = s.room.x + ':' + s.id + ':' + st + ':' + (s.seed || 0);
+  if (INT.key === key && INT.grp) return;
+  intClear();
+  const W = s.W || ROOM.W, D = s.D || ROOM.D, H = s.H || 3.4, rnd = seedRng((s.seed || 1) + s.room.x);
+  const g = new THREE.Group(); g.position.set(s.room.x, 0, s.room.z); scene.add(g);
+  INT.solids = [];
+  if (!s.ownShell) intShell(g, W, D, H, st, rnd, s.id);
+  const r = intFurnish(g, W, D, H, s.id, st, rnd, s);
+  g.updateMatrixWorld(true);
+  // the furniture added with phPut has world boxes already; the ones made from local numbers too
+  INT.grp = g; INT.key = key;
+  s.counter = new THREE.Vector3(s.room.x + r.counter[0], 0, s.room.z + r.counter[1]); s.keeperAt = new THREE.Vector3(s.room.x + r.keeper[0], .15, s.room.z + r.keeper[1]);
+  for (const o of INT.solids) obstacles.push(o); OG.n = -1;
+  if (s.roomGrp) s.roomGrp.visible = false;   // the old drawn room, and its solid boxes, for good
+  for (let i = obstacles.length - 1; i >= 0; i--) if (obstacles[i].shopRoom === s.room.x) obstacles.splice(i, 1);
+}
+function intClear(){
+  if (INT.grp){ scene.remove(INT.grp); INT.grp.traverse(o => { if (o.isMesh && o.geometry && !o.userData.shared) o.geometry.dispose(); }); INT.grp = null; INT.key = ''; }
+  if (INT.solids.length){ for (let i = obstacles.length - 1; i >= 0; i--) if (obstacles[i].intr) obstacles.splice(i, 1); INT.solids = []; OG.n = -1; }
+}
+
+// the person behind the counter looks like their name: «أم…», «داده…», «دكتورة…» a woman, the rest a man (the same one every time)
+const KEEP_W = ['p-woman-hijab-abaya', 'p-woman-hijab-suit', 'p-woman-headscarf-dress'], KEEP_M = ['p-man-galabeya', 'p-old-man-cap', 'p-casual-man-polo', 'p-young-man-jacket'];
+function keeperDress(n, name){ if (!name) return; const woman = /^(أم|داده|دكتورة|مدام|الحاجة|ست)/.test(name), L = (woman ? KEEP_W : KEEP_M).filter(m => MODELS3D[m]); if (!L.length) return;
+  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) | 0; npcWear3D(n, L[Math.abs(h) % L.length]); if (n.r3){ n.r3.mesh.visible = true; n.body.visible = false; } }
+// ---------- going in and out (the room is built while the screen is dark) ----------
+const KEEPERS = { cafe: ['المعلم حسن', 'الحاج سيد', 'المعلم عبده الصغير', 'عم فتحي'], barber: ['الأسطى حمو', 'الأسطى رجب', 'كابتن تامر', 'الأسطى ميدو'], koshari: ['أبو طارق', 'الحاج زكي', 'عم صبحي'],
+  juice: ['عم سيد العصّار', 'الحاج مرسي', 'عم عويس'], pharmacy: ['دكتور مجدي', 'دكتورة منى', 'دكتور هاني', 'دكتور شريف'], market: ['الحاج رمضان', 'عم جمال', 'الحاج مصطفى'] };
+const keeperName = (kind, seed) => { const L = KEEPERS[kind]; return L ? L[Math.abs(seed) % L.length] : null; };
+{ const _es = enterShop, _xs = exitShop;
+  enterShop = function(s){
+    if (hero.veh) return;
+    if (!INT.kinds.has(s.id) && !FURN[s.id]) return _es(s);
+    const need = FURN[s.id] ? (ROOM_NEEDS[s.id] || []) : PH_NAMES;
+    if (need.some(n => !PHM[n])){ if (!s.loadingT){ s.loadingT = 1; banner('لحظة…', 'info', 1); phNeed(need.concat(['hookah'])).then(() => { s.loadingT = 0; if (!SHOPIN.s && Math.hypot(hero.pos.x - s.out.x, hero.pos.z - s.out.z) < 3) enterShop(s); }); } return; }
+    if (!s.style) s.style = styleAt(s.out.x, s.out.z); if (!s.seed) s.seed = Math.round(s.out.x * 7 + s.out.z * 13) || 1;
+    fadeTo(() => {
+      intBuild(s);
+      SHOPIN.s = s; HOUSE.inside = true; HOUSE.shop = s; HOUSE.homeRoom ||= HOUSE.room;
+      const RW = s.W || ROOM.W, RD = s.D || ROOM.D; HOUSE.room = { x0: s.room.x - RW / 2, x1: s.room.x + RW / 2, z0: s.room.z - RD / 2, z1: s.room.z + RD / 2 + .2 };
+      HOUSE.prevCam = camTarget; camTarget = Math.min(camTarget, s.cam || 3.8); camDist = camTarget;
+      hero.pos.set(s.doorIn.x, 0, s.room.z + RD / 2 - 1); hero.vel.set(0, 0, 0); CAM.orbit = CAM.orbitSm = 0; CAM.tilt = .5; lookAt.copy(hero.pos);
+      shopLight.position.set(s.room.x, 3.0, s.room.z - .5); shopLight.intensity = s.style === 'modern' ? 4.2 : 5; shopLight.color.set(s.style === 'modern' ? 0xf4f8ff : 0xffdcae); shopLight.distance = 16;
+      if (s.keeper === null){ shopLight.intensity *= s.lightK || 1; } else {
+      if (!s.keeperN) s.keeperN = makeNPC();
+      const n = s.keeperN; n.role = 'keeper'; n.name = s.keeper; n.state = 'idle'; n.g.visible = true; n.g.position.copy(s.keeperAt); n.yaw = 0; n.g.rotation.set(0, 0, 0); n.downT = 0; n.fall = 0; keeperDress(n, s.keeper); }
+      if (s.onEnter) s.onEnter(s);
+      banner(s.name.replace(/\s*\(جوه\)/, ''), 'info', 1.8);
+    }, .25).then(() => { if (SHOPIN.s === s && s.keeperN) say(s.keeperN, rpick(['أهلاً يا ' + heroName, 'نورت يا جامد', 'اتفضل يا معلم', 'أؤمر', 'منوّر المحل']), 2.2); });
+  };
+  exitShop = function(){ const s = SHOPIN.s; if (!s) return; _xs(); if (INT.grp) setTimeout(() => { if (!SHOPIN.s) intClear(); }, 900); };
+}
+// the city's own shops: their style and look come from where they are; each gets its owner's name
+if (typeof enterCityShop === 'function'){ const _ecs = enterCityShop; enterCityShop = function(s){
+  const kind = CSHOP_KIND[s.k] || 'market'; if (kind === 'clothes') return _ecs(s);
+  const base = SHOPS.find(b => b.id === kind); if (!base || !INT.kinds.has(kind)) return _ecs(s);
+  const px = CSHOP_PROXY[kind] ||= Object.create(base);
+  px.name = s.name; px.out = new THREE.Vector3(s.door.x, .15, s.door.z); px.outYaw = s.door.yaw; px.style = styleAt(s.x, s.z); px.seed = Math.round(s.x * 7 + s.z * 13) || 1; px.keeper = s.keeper || keeperName(kind, px.seed) || base.keeper;
+  enterShop(px);
+}; }
+
+// ---------- every district has its café and the five shops (a real one of the city if it has it, otherwise one is opened) ----------
+const FEAT = { done: new Set(), list: [], t: 0 };
+const FEAT_KINDS = [['cafe', 'قهوة', 'coffee'], ['barber', 'حلاق', 'scissors'], ['food', 'كشري', 'soup'], ['juice', 'عصير قصب', 'glass-full'], ['pharmacy', 'صيدلية', 'pill'], ['market', 'سوبر ماركت', 'basket']];
+const FEAT_COL = { cafe: '#5a3a1e', barber: '#7a1f2b', food: '#a33a12', juice: '#2d7a1f', pharmacy: '#1e7a4a', market: '#1f6f43' };
+const featDoorMat = new THREE.MeshStandardMaterial({ color: 0x2a3540, emissive: 0xffd9a0, emissiveIntensity: .35, roughness: .2, metalness: .3 });
+// from the pavement spot back to the building's wall
+function featWall(dr){ const bx = -Math.sin(dr.yaw), bz = -Math.cos(dr.yaw); for (let k = 0; k < 30; k++){ const x = dr.x + bx * k * .3, z = dr.z + bz * k * .3; if (cityR(x, z) >= 10) return [x - bx * .06, z - bz * .06]; } return null; }
+function featShow(f, color){
+  const w = featWall(f.door); if (!w) return; const [wx, wz] = w, ry = f.door.yaw;   // no wall right behind: the shop's own front (the city's) is its door
+  const dm = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.4), featDoorMat); dm.position.set(wx, 1.35, wz); dm.rotation.y = ry; scene.add(dm);
+  glowSigns.push(signBoard(bigSign(f.name, color, '#fff8e0', 768, 140, 62), wx + Math.sin(ry) * .03, 3.15, wz + Math.cos(ry) * .03, 3.9, .72, ry, .45));
+}
+// a shop of this trade the district hasn't got: on a real building's front near the district's middle
+function featNewShop(d, k, nm){
+  const taken = CSHOPS.filter(s => Math.hypot(s.x - d.x, s.z - d.z) < 500);
+  for (let r = 8; r < 260; r += 3) for (let a = 0; a < 6.28; a += 2.4 / r){ const x = d.x + Math.sin(a) * r, z = d.z + Math.cos(a) * r, v = cityR(x, z);
+    if (v !== 2 && v !== 4) continue; if (taken.some(s => Math.hypot(s.x - x, s.z - z) < 6) || FEAT.list.some(f => Math.hypot(f.door.x - x, f.door.z - z) < 30)) continue;
+    for (let b = 0; b < 6.28; b += .785){ const bx = x - Math.sin(b) * 1.6, bz = z - Math.cos(b) * 1.6;
+      if (cityR(bx, bz) >= 10 && cityR(bx + Math.cos(b) * 1.2, bz - Math.sin(b) * 1.2) >= 10 && cityR(bx - Math.cos(b) * 1.2, bz + Math.sin(b) * 1.2) >= 10)
+        return { k, x: bx, z: bz, name: `${nm} ${d.name}`, door: { x, z, yaw: b }, made: true }; } }
+  return null;
+}
+function featDistrict(d){
+  if (FEAT.done.has(d.k) || !cityReady(d.x, d.z, 200)) return;
+  FEAT.done.add(d.k);
+  for (const [k, nm] of FEAT_KINDS){
+    let best = null, bd = 320;
+    for (const s of CSHOPS){ if (s.k !== k || s.feat) continue; const dd = Math.hypot(s.x - d.x, s.z - d.z); if (dd < bd && cshopDoor(s)){ bd = dd; best = s; } }   // one that isn't already a neighbouring district's
+    if (!best){ best = featNewShop(d, k, nm); if (!best) continue; CSHOPS.push(best); const key = Math.floor(best.x / 64) * 1000 + Math.floor(best.z / 64); let l = CSHOP_GRID.get(key); if (!l) CSHOP_GRID.set(key, l = []); l.push(best); }
+    if (!/[؀-ۿ]/.test(best.name) || best.name === CSHOP_NAME[k] || (k === 'food' && !/كشري/.test(best.name)) || (k === 'juice' && !/عصير|قصب/.test(best.name))) best.name = `${nm} ${d.name}`;   // the trade must read in its name
+    best.feat = true; best.keeper = keeperName(CSHOP_KIND[k] || k, Math.round(best.x * 7 + best.z * 13));
+    FEAT.list.push(best); featShow(best, FEAT_COL[k] || '#333');
+  }
+}
+{ const _ua3 = updateAround; updateAround = function(f){ _ua3(f); FEAT.t -= 1 / 60; if (FEAT.t > 0 || !CITY || !CITY.districts) return; FEAT.t = 1.5;
+  for (const d of CITY.districts) if (!FEAT.done.has(d.k) && Math.hypot(d.x - f.x, d.z - f.z) < 380){ try { featDistrict(d); } catch (e){ console.warn('district shops', d.k, e); } break; } }; }
+// on the phone's map: the district shops you have come across
+if (typeof gpsPlaces === 'function'){ const _gp = gpsPlaces; gpsPlaces = function(){ const L = _gp(); for (const f of FEAT.list){ const ic = (FEAT_KINDS.find(q => q[0] === f.k) || [])[2] || 'building-store'; L.push({ cat: 'shops', g: 'المحلات', name: f.name, ic, pos: new THREE.Vector3(f.door.x, 0, f.door.z) }); } return L; }; }
+
+// ---------- طيارة's room: the real furniture (the levels of the renovation stay the same) ----------
+// level 0: a mattress on the floor, a crate, a battered cabinet; 1: an iron bed, a wardrobe, a little table and a chair;
+// 2: the sofa, the TV on a stand, a plant; 3 keeps its AC, fridge and the PS2 (sf3), plus a second TV set.
+(async () => {
+  await phLoad(); if (!PHM['old-bed-frame'] || typeof lvlGroups === 'undefined') return;
+  const add = (lv, n, x, y, z, ry = 0, s = 1) => { const M = PHM[n]; if (!M) return; const g = new THREE.Group(); for (const p of M.parts) g.add(new THREE.Mesh(p.geo, p.mat)); g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(s); g.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } }); lvlGroups[lv].add(g); return g; };
+  const hideBoxes = lv => { const m = lvlGroups[lv].children.find(c => c.isMesh && c.material && c.material.vertexColors); if (m) m.visible = false; };
+  // 0
+  hideBoxes(0); { const p = []; box(p, 1.1, .22, 2, -2.6, .11, -1.7, '#9c9a8c'); box(p, .55, .08, .38, -2.6, .26, -2.45, '#d8d4c4'); const mt = mergedMesh(p); lvlGroups[0].add(mt); }
+  add(0, 'cardboard-box-01', -.2, 0, -1.5, .3); add(0, 'painted-wooden-cabinet', 2.75, 0, -2.6, 0, 1); add(0, 'jug-01', -.2, .34, -1.5, 0, .9);
+  // 1
+  hideBoxes(1); add(1, 'old-bed-frame', -2.6, 0, -1.8, 0, 1); { const p = []; box(p, .88, .16, 1.9, -2.6, .52, -1.8, '#e8e4f4'); box(p, .5, .1, .32, -2.6, .64, -2.5, '#f4f0e0'); box(p, 1.7, 1.3, .04, 1.6, 1.85, -2.86, '#b3121f'); lvlGroups[1].add(mergedMesh(p)); }
+  add(1, 'painted-wooden-cabinet', 2.75, 0, -2.6, 0, 1.15); add(1, 'woodentable-01', -.2, 0, -1.5, 0, .55); add(1, 'painted-wooden-chair-01', -.2, 0, -.8, Math.PI); add(1, 'painted-wooden-nightstand', -1.7, 0, -2.6, 0, .9);
+  add(1, 'wall-clock', 0, 2.2, -2.94); add(1, 'hanging-picture-frame-02', -1.2, 1.7, -2.94, 0, .8);
+  // 2
+  hideBoxes(2); { const p = []; box(p, 3, .02, 2.2, .2, .012, -.2, '#8e2a2a'); lvlGroups[2].add(mergedMesh(p)); }
+  add(2, 'sofa-02', 2.85, 0, .3, -Math.PI / 2, 1); add(2, 'painted-wooden-nightstand', .2, 0, -2.65, 0, 1.1); add(2, 'television-01', .2, .67, -2.62, 0, 1);
+  add(2, 'potted-plant-01', -1.6, 0, -2.5, 0, .9); add(2, 'coffee-table-round-01', .9, 0, .2, 0, .55);
+  const scr = room.userData.screen; if (scr){ scr.visible = false; }
+  // 3
+  add(3, 'modern-ceiling-lamp-01', 0, 3 - .95, -.2, 0, 1); add(3, 'potted-plant-01', 3, 0, 2.4, 0, .7);
+  if (typeof houseVisual === 'function') houseVisual();
+})();
+
+// ---- 19zzzzzzz-interiors2.js ----
+// ================= stage 20: inside 2 — the rest of the shops, the story's houses, the villa, the warehouse, the workshop =================
+// Same system as stage 19 (19zzzzzz-interiors.js): each room is built behind the fade with real models (Poly Haven CC0),
+// its own furniture is loaded the first time you go in, its solid parts only exist while you are inside.
+// Shops: phones, bakery, sweets, the police station, Azzouz's pizza, butcher, fish, books, gold, clothes.
+// Places: شادية's and إسلام's family flats, الحاج العربي's villa, Shams's workshop; the port's warehouse gets real stock.
+const N2 = {
+  phones: ['classic-laptop', 'metal-stool-02', 'bar-chair-round-01', 'mounted-fluorescent-lights', 'cardboard-box-01', 'wall-clock', 'potted-plant-01'],
+  bakery: ['worn-metal-rack', 'hamburger-buns', 'croissant', 'cardboard-box-01', 'cashregister-01', 'caged-hanging-light', 'lightbulb-01', 'wall-clock'],
+  sweets: ['carrot-cake', 'strawberry-chocolate-cake', 'croissant', 'cashregister-01', 'steel-frame-shelves-02', 'mounted-fluorescent-lights', 'chandelier-01', 'potted-plant-01'],
+  police: ['metal-office-desk', 'modern-arm-chair-01', 'drawer-cabinet', 'dining-chair-02', 'classic-laptop', 'wall-clock', 'mounted-fluorescent-lights', 'hanging-picture-frame-02', 'caged-hanging-light'],
+  azzouz: ['woodentable-01', 'plastic-monobloc-chair-01', 'cashregister-01', 'caged-hanging-light', 'lightbulb-01', 'hanging-picture-frame-01', 'wall-clock', 'potted-plant-01'],
+  butcher: ['wooden-cutting-board', 'barrel-01', 'cashregister-01', 'caged-hanging-light', 'lightbulb-01', 'wall-clock'],
+  fish: ['wooden-crate-01', 'wooden-crate-02', 'cashregister-01', 'caged-hanging-light', 'lightbulb-01'],
+  books: ['wooden-bookshelf-worn', 'book-encyclopedia-set-01', 'woodentable-03', 'painted-wooden-chair-01', 'chandelier-01', 'lightbulb-01', 'wall-clock'],
+  gold: ['ornate-mirror-01', 'chandelier-03', 'chandelier-01', 'classicconsole-01', 'antique-ceramic-vase-01', 'fancy-picture-frame-01', 'greenchair-01'],
+  clothes: ['ornate-mirror-01', 'worn-metal-rack', 'cardboard-box-01', 'mounted-fluorescent-lights', 'caged-hanging-light', 'lightbulb-01', 'ottoman-01', 'potted-plant-01'],
+  home: ['sofa-01', 'armchair-01', 'coffeetable-01', 'television-01', 'side-table-01', 'vintage-cabinet-01', 'ceiling-fan', 'hanging-picture-frame-01', 'fancy-picture-frame-01', 'potted-plant-01', 'dining-table', 'dining-chair-02', 'wall-clock', 'lightbulb-01'],
+  villa: ['sofa-01', 'armchair-01', 'ottoman-01', 'coffeetable-01', 'classicconsole-01', 'antique-ceramic-vase-01', 'vintage-grandfather-clock-01', 'dining-table', 'dining-chair-02', 'vintage-cabinet-01', 'chandelier-03', 'fancy-picture-frame-01', 'potted-plant-01', 'television-02', 'side-table-01', 'greenchair-01'],
+  workshop: ['covered-car', 'tool-cart', 'metal-tool-chest', 'woodentable-03', 'bench-vice-01', 'worn-metal-rack', 'metal-jerrycan', 'old-tyre', 'barrel-01', 'barrel-02', 'ladder-sectioned-01', 'hanging-industrial-lamp', 'hand-truck', 'cardboard-box-01', 'vintage-radio-transceiver'],
+};
+Object.assign(ROOM_NEEDS, N2);
+const M2 = (k, o) => imat('i2' + k, o.map || null, o);   // the rooms' own materials, made once
+
+// ---------- small helpers for the drawn bits ----------
+function glassCounter(g, s, x, z, w, d = .6, h = .95, wood = 0x5a3a22){
+  iBox(g, M2('gcb' + wood, { c: wood, r: .5 }), w, h - .35, d, x, (h - .35) / 2, z);
+  iBox(g, M2('gc', { c: 0xd8eef6, e: 0x9fd0e6, ei: .35, t: true, op: .45, r: .05 }), w, .34, d, x, h - .17, z);
+  iBox(g, M2('gct', { c: 0xeef6fa, t: true, op: .5, r: .05 }), w + .04, .02, d + .04, x, h, z);
+  INT.solids.push({ minX: s.room.x + x - w / 2, maxX: s.room.x + x + w / 2, minZ: s.room.z + z - d / 2, maxZ: s.room.z + z + d / 2, intr: true });
+}
+const solidBox = (s, x, z, w, d, h) => INT.solids.push({ minX: s.room.x + x - w / 2, maxX: s.room.x + x + w / 2, minZ: s.room.z + z - d / 2, maxZ: s.room.z + z + d / 2, h, intr: true });
+function wallTex(key, w, h, draw){ return IT[key] ||= makeTex(w, h, draw); }
+function wallPic(g, tex, w, h, x, y, z, ry = 0, glow = 0){ const m = iQuad(g, M2('wp' + tex.uuid, { map: tex, e: glow ? 0xffffff : 0, ei: glow }), w, h, x, y, z, 0, ry, Math.max(w, h)); if (glow) m.material.emissiveMap = tex; return m; }
+// rows of little coloured packs on a shelf (phones in their boxes, sweets boxes, perfume, books…)
+function packs(g, key, cols, x, y, z, w, n, ph = .22, pw = .14){ const geo = IT['pk' + ph + pw] ||= new THREE.BoxGeometry(pw, ph, .12); for (let i = 0; i < n; i++){ const m = new THREE.Mesh(geo, M2('pk' + cols[i % cols.length], { c: cols[i % cols.length], r: .6 })); m.userData.shared = true; m.position.set(x - w / 2 + (i + .5) * w / n, y + ph / 2, z); g.add(m); } }
+
+// a brick oven with a glowing arched mouth (the bakery's and Azzouz's)
+function oven(g, s, x, z, w, h, d){
+  iBox(g, M2('brick', { map: wallTex('brick', 256, 256, (c, W2, H2) => { c.fillStyle = '#7a3a22'; c.fillRect(0, 0, W2, H2); c.strokeStyle = '#3a1a10'; c.lineWidth = 3; for (let y = 0; y < H2; y += 32){ c.beginPath(); c.moveTo(0, y); c.lineTo(W2, y); c.stroke(); for (let xx = (y / 32) % 2 ? 0 : 32; xx < W2; xx += 64){ c.beginPath(); c.moveTo(xx, y); c.lineTo(xx, y + 32); c.stroke(); } } grain(c, W2, H2, 3000, .15); }), r: .95 }), w, h, d, x, h / 2, z);
+  solidBox(s, x, z, w, d);
+  const mouth = wallTex('ovenM', 256, 160, (c, W2, H2) => { c.fillStyle = '#2a1208'; c.fillRect(0, 0, W2, H2); const gr = c.createRadialGradient(W2 / 2, H2 * .75, 6, W2 / 2, H2 * .75, W2 * .45); gr.addColorStop(0, '#fff2a0'); gr.addColorStop(.35, '#ff9a2a'); gr.addColorStop(.75, '#b8320a'); gr.addColorStop(1, '#2a1208');
+    c.fillStyle = gr; c.beginPath(); c.moveTo(W2 * .12, H2); c.lineTo(W2 * .12, H2 * .45); c.quadraticCurveTo(W2 / 2, -H2 * .2, W2 * .88, H2 * .45); c.lineTo(W2 * .88, H2); c.closePath(); c.fill(); });
+  const m = iQuad(g, M2('ovenMouth', { map: mouth, e: 0xffffff, ei: 1.1 }), w * .55, w * .55 * .62, x, .55 + w * .17, z + d / 2 + .01, 0, 0, w); m.material.emissiveMap = mouth;
+}
+// meat: red with white fat marbling
+const meatMat = () => IMAT.meatT ||= new THREE.MeshStandardMaterial({ roughness: .5, map: makeTex(256, 256, (c, w, h) => { c.fillStyle = '#9c2a24'; c.fillRect(0, 0, w, h); for (let i = 0; i < 30; i++){ c.strokeStyle = 'rgba(240,225,205,' + (.4 + Math.random() * .4) + ')'; c.lineWidth = 2 + Math.random() * 7; c.beginPath(); let x = Math.random() * w, y = Math.random() * h; c.moveTo(x, y); for (let k = 0; k < 4; k++){ x += Math.random() * 60 - 30; y += Math.random() * 30 - 5; c.lineTo(x, y); } c.stroke(); } for (let i = 0; i < 400; i++){ c.fillStyle = 'rgba(' + (90 + Math.random() * 60 | 0) + ',20,20,.35)'; c.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }) });
+// ---------- the shops ----------
+Object.assign(FURN, {
+  phones({ g, W, D, st, s, back }){
+    const wallPh = wallTex('phw', 512, 256, (c, w, h) => { c.fillStyle = '#1d2333'; c.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) for (let i = 0; i < 12; i++){ const x = 14 + i * 41, y = 16 + r * 60; c.fillStyle = '#0b0f18'; c.fillRect(x, y, 30, 52); c.fillStyle = `hsl(${(i * 47 + r * 90) % 360},55%,${40 + (i % 3) * 12}%)`; c.fillRect(x + 2, y + 3, 26, 44); } });
+    wallPic(g, wallPh, W - 1.2, 2, 0, 1.75, -D / 2 + .03, 0, .5);
+    glassCounter(g, s, -1.6, back + 1.3, 3, .6, .95, 0xf2f2f2); glassCounter(g, s, 1.9, back + 1.3, 2.6, .6, .95, 0xf2f2f2);
+    phPut(g, 'classic-laptop', -1.4, .95, back + 1.3, Math.PI, .8, false);
+    packs(g, 'ph', ['#111', '#e8e8e8', '#2e7dd1', '#c9a227'], -1.6, .3, back + 1.3, 2.6, 10, .14, .08);
+    for (let i = 0; i < 3; i++) phPut(g, 'metal-stool-02', -2.4 + i * 1.6, 0, back + 2.3, 0, 1);
+    for (let i = 0; i < 4; i++) phPut(g, 'cardboard-box-01', 4.2, i * .34, back + .4, 0, .8);
+    if (st === 'modern') phPut(g, 'potted-plant-01', -4.3, 0, 3.1, 0, .9);
+    return { counter: [0, back + 2.1], keeper: [0, back + .55] }; },
+  bakery({ g, W, D, st, s, back, R }){
+    // the oven (brick, a glowing mouth), the racks of bread, the counter with the till
+    oven(g, s, -2.6, -D / 2 + .8, 4, 2.6, 1.6);
+    for (let r = 0; r < 2; r++){ const x = 1.2 + r * 1.8; phPut(g, 'worn-metal-rack', x, 0, -D / 2 + .35, 0, 1); for (let k = 0; k < 4; k++) for (let i = 0; i < 2; i++) phPut(g, k % 2 ? 'hamburger-buns' : 'croissant', x - .22 + i * .44, .2 + k * .45, -D / 2 + .35, R(-.2, .2), k % 2 ? 1 : 1.6, false); }
+    iBox(g, M2('bctr', { map: st === 'old' ? IT.wood : null, c: st === 'old' ? 0xffffff : 0xe8e2d6, r: .6 }), 3.4, 1, .8, 1.6, .5, back + 2); solidBox(s, 1.6, back + 2, 3.4, .8);
+    for (let i = 0; i < 6; i++) phPut(g, 'hamburger-buns', .4 + i * .45, 1.0, back + 2, R(-.3, .3), 1, false);
+    phPut(g, 'cashregister-01', 3, 1.0, back + 2.05, Math.PI, .7, false);
+    for (let i = 0; i < 3; i++) phPut(g, 'cardboard-box-01', -4.3, i * .34, 1.5, 0, 1);   // flour
+    return { counter: [1.6, back + 2.9], keeper: [1.6, back + 1.3] }; },
+  sweets({ g, W, D, st, s, back }){
+    for (let i = 0; i < 3; i++){ const x = -3 + i * 3; glassCounter(g, s, x, back + 1.6, 2.6, .8, 1, 0xf4efe6);
+      for (let k = 0; k < 4; k++) phPut(g, k % 2 ? 'carrot-cake' : 'strawberry-chocolate-cake', x - .9 + k * .6, .68, back + 1.6, 0, 1.1, false); }
+    for (let i = 0; i < 4; i++){ const x = -3.6 + i * 2.4; phPut(g, 'steel-frame-shelves-02', x, 0, -D / 2 + .3, 0, 1); for (let r = 0; r < 4; r++) packs(g, 'sw', ['#c2185b', '#f2c94c', '#ffffff', '#8e24aa', '#e57373'], x, .42 + r * .5, -D / 2 + .3, .5, 3, .18, .14); }
+    phPut(g, 'cashregister-01', 3.8, 0, 2.6, -Math.PI / 2, 1); phPut(g, 'potted-plant-01', -4.3, 0, 3.1, 0, .9);
+    return { counter: [0, back + 2.5], keeper: [0, back + .7] }; },
+  police({ g, W, D, s, back }){
+    // two desks with officers' chairs, the filing cabinets, the waiting bench, the holding cell, the flag
+    for (const x of [-2.4, 2.2]){ phPut(g, 'metal-office-desk', x, 0, back + 1.4, 0, 1); phPut(g, 'modern-arm-chair-01', x, 0, back + .55, 0, 1, false); phPut(g, 'classic-laptop', x - .4, .79, back + 1.4, Math.PI, .7, false); }
+    for (let i = 0; i < 3; i++) phPut(g, 'drawer-cabinet', -4.3 + i * 1.2, 0, -D / 2 + .3, 0, 1);
+    for (let i = 0; i < 4; i++) phPut(g, 'dining-chair-02', -4.4, 0, .6 + i * .65, Math.PI / 2, 1);
+    // the cell: bars in the corner
+    for (let i = 0; i < 12; i++) iBox(g, M2('bar', { c: 0x333333, m: .8, r: .4 }), .04, 2.6, .04, 2.4 + i * .2, 1.3, 1.6);
+    iBox(g, M2('bar', {}), 2.4, .06, .06, 3.5, 2.6, 1.6); solidBox(s, 3.5, 1.6, 2.4, .2);
+    const flag = wallTex('flag', 96, 64, (c, w, h) => { c.fillStyle = '#ce1126'; c.fillRect(0, 0, w, h / 3); c.fillStyle = '#ffffff'; c.fillRect(0, h / 3, w, h / 3); c.fillStyle = '#111'; c.fillRect(0, h * 2 / 3, w, h / 3); c.fillStyle = '#c9a227'; c.fillRect(w / 2 - 6, h / 2 - 7, 12, 14); });
+    wallPic(g, flag, 1.2, .8, .2, 2.4, -D / 2 + .03);
+    phPut(g, 'hanging-picture-frame-02', -1.4, 1.6, -D / 2 + .03, 0, 1, false); phPut(g, 'wall-clock', 3.6, 2.5, -D / 2 + .03, 0, 1, false);
+    return { counter: [-2.4, back + 2.3], keeper: [-2.4, back + .6] }; },
+  azzouz({ g, W, D, st, s, back }){
+    oven(g, s, 3.2, -D / 2 + .8, 2.6, 2.2, 1.6);
+    iBox(g, M2('azc', { c: 0xb3121f, r: .5 }), 4.2, 1, .8, -1.4, .5, back + 1.4); iBox(g, M2('marb', { map: IT.ceramic, c: 0xe8e2d6, r: .25 }), 4.3, .05, .9, -1.4, 1.02, back + 1.4); solidBox(s, -1.4, back + 1.4, 4.2, .8);
+    phPut(g, 'cashregister-01', -3, 1.05, back + 1.4, Math.PI, .7, false);
+    const menu = wallTex('azm', 512, 256, (c, w, h) => { c.fillStyle = '#b3121f'; c.fillRect(0, 0, w, h); arText(c, 'عزوز للبيتزا', w / 2, 44, 46, '#fff3c4'); [['سوبر سوبريم', '٤٠'], ['مارجريتا', '٢٥'], ['خضار', '٣٠'], ['سجق', '٣٥']].forEach(([a, b], i) => { arText(c, a, w * .66, 100 + i * 38, 28, '#fff'); arText(c, b + ' ج', w * .22, 100 + i * 38, 28, '#ffd54f'); }); });
+    wallPic(g, menu, 2.2, 1.1, -1.4, 2.4, -D / 2 + .03, 0, .3);
+    for (const [x, z] of [[-2.8, 1.6], [.2, 1.8], [2.6, 1.6]]){ phPut(g, 'woodentable-01', x, 0, z, Math.PI / 2, .7); for (const sx of [-1, 1]) phPut(g, 'plastic-monobloc-chair-01', x + sx * .8, 0, z, sx > 0 ? -Math.PI / 2 : Math.PI / 2, 1); }
+    return { counter: [-1.4, back + 2.3], keeper: [-1.4, back + .6] }; },
+  butcher({ g, W, D, s, back, R }){
+    // white tiles to the ceiling, the rail with the meat, the chopping block, the fridge
+    iQuad(g, M2('wtile', { map: IT.wtiles, r: .3 }), W, 2.6, 0, 1.6, -D / 2 + .02, 0, 0, 1);
+    iBox(g, M2('rail', { c: 0x9aa0a6, m: .8, r: .3 }), W - 2, .05, .05, 0, 2.6, back + .3);
+    for (let i = 0; i < 6; i++){ const x = -3.6 + i * 1.4 + R(-.2, .2); iBox(g, M2('hook', { c: 0x666666, m: .8 }), .02, .3, .02, x, 2.45, back + .3);
+      const m = new THREE.Mesh(SFRG.lump, meatMat()); m.userData.shared = true; m.position.set(x, 1.85, back + .3); m.rotation.y = R(0, 6); m.scale.set(1.25, 1.2, .9); g.add(m); }
+    iBox(g, M2('bctr2', { c: 0xeef2f4, r: .3 }), 4, 1, .8, .6, .5, back + 1.6); iBox(g, M2('bglass', { c: 0xd8eef6, t: true, op: .4 }), 4, .4, .05, .6, 1.2, back + 1.98); solidBox(s, .6, back + 1.6, 4, .8);
+    for (let i = 0; i < 6; i++){ const m = new THREE.Mesh(SFRG.lump, meatMat()); m.userData.shared = true; m.position.set(-.9 + i * .6, 1.05, back + 1.6); m.rotation.set(Math.PI / 2, 0, R(0, 6)); m.scale.set(.8, .5, .8); g.add(m); }
+    { const blk = new THREE.Mesh(new THREE.CylinderGeometry(.42, .46, .85, 16), M2('qorma', { map: IT.wood, r: .9 })); blk.position.set(-3.4, .43, back + 1.8); g.add(blk); solidBox(s, -3.4, back + 1.8, .9, .9); }
+    phPut(g, 'wooden-cutting-board', -3.4, .86, back + 1.8, .3, 1.2, false);   // the قرمة
+    phPut(g, 'cashregister-01', 2.4, 1.0, back + 1.6, Math.PI, .7, false);
+    return { counter: [.6, back + 2.5], keeper: [.6, back + .9] }; },
+  fish({ g, W, D, s, back, R }){
+    iQuad(g, M2('wtile', { map: IT.wtiles, r: .3 }), W, 2.6, 0, 1.6, -D / 2 + .02, 0, 0, 1);
+    // the slanted ice counter with the catch, crates of fish on the floor
+    const ice = iBox(g, M2('ice', { c: 0xe8f4f8, r: .15 }), 5, .1, 1.2, 0, .95, back + 1.6); ice.rotation.x = -.2; solidBox(s, 0, back + 1.6, 5, 1.2);
+    iBox(g, M2('fstand', { c: 0x9aa0a6, m: .7, r: .35 }), 5, .9, 1.1, 0, .45, back + 1.6);
+    for (let i = 0; i < 24; i++){ const m = new THREE.Mesh(SFRG.fish, i % 6 === 2 ? SFRM.red : SFRM.fish); m.userData.shared = true; m.position.set(-2.3 + (i % 8) * .62, 1.05 + Math.floor(i / 8) * .05, back + 1.25 + Math.floor(i / 8) * .3); m.rotation.y = R(-.6, .6); m.scale.setScalar(1.6); g.add(m); }
+    for (let i = 0; i < 6; i++) phPut(g, i % 2 ? 'wooden-crate-01' : 'wooden-crate-02', -4 + (i % 3) * .9, Math.floor(i / 3) * .46, 2.6, 0, 1);
+    phPut(g, 'cashregister-01', 3.6, 0, 2.4, -Math.PI / 2, 1);
+    return { counter: [0, back + 2.6], keeper: [0, back + .6] }; },
+  books({ g, W, D, s, back }){
+    for (let i = 0; i < 4; i++){ const x = -3.6 + i * 2.4; phPut(g, 'wooden-bookshelf-worn', x, 0, -D / 2 + .35, 0, 1); for (let r = 0; r < 4; r++) phPut(g, 'book-encyclopedia-set-01', x - .3, .15 + r * .45, -D / 2 + .35, 0, 1, false), phPut(g, 'book-encyclopedia-set-01', x + .35, .15 + r * .45, -D / 2 + .35, 0, 1, false); }
+    for (const z of [-1.4, .8]) phPut(g, 'wooden-bookshelf-worn', -W / 2 + .35, 0, z, Math.PI / 2, 1);
+    phPut(g, 'woodentable-03', 1.6, 0, back + 2, 0, 1); phPut(g, 'painted-wooden-chair-01', 1.6, 0, back + 1.4, 0, 1, false);
+    for (let i = 0; i < 3; i++) phPut(g, 'book-encyclopedia-set-01', 1.2 + i * .1, .83 + i * .02, back + 2, .2 * i, .8, false);
+    return { counter: [1.6, back + 2.8], keeper: [1.6, back + 1.3] }; },
+  gold({ g, W, D, s, back }){
+    // dark red walls, glass counters lit inside with the gold, the mirror and the chandeliers
+    const red = M2('goldW', { map: IT.paint('#5a1418'), r: .7 }); iQuad(g, red, W, 3.4, 0, 1.7, -D / 2 + .02, 0, 0, 3);
+    for (const [x, w] of [[-2.6, 3], [1.6, 3.4]]){ glassCounter(g, s, x, back + 1.6, w, .7, 1, 0x2a1a12);
+      const n = Math.floor(w * 5); for (let i = 0; i < n; i++){ const r = new THREE.Mesh(IT.ring ||= new THREE.TorusGeometry(.05, .012, 6, 14), M2('gold', { c: 0xf2c94c, m: 1, r: .2, e: 0x5a4010, ei: .5 })); r.userData.shared = true; r.position.set(x - w / 2 + .15 + i * (w - .3) / n, .78, back + 1.6 + (i % 2 ? .12 : -.12)); r.rotation.x = -1.2; g.add(r); } }
+    phPut(g, 'ornate-mirror-01', 3.8, 1.2, -D / 2 + .03, 0, 1.4, false); phPut(g, 'chandelier-03', -1.6, 3.4 - 1.04, 0, 0, 1, false); phPut(g, 'chandelier-03', 2, 3.4 - 1.04, 0, 0, 1, false);
+    phPut(g, 'greenchair-01', -2.6, 0, back + 2.5, Math.PI, 1); phPut(g, 'greenchair-01', 1.6, 0, back + 2.5, Math.PI, 1);
+    phPut(g, 'classicconsole-01', -3.3, 0, 3.2, Math.PI, 1); phPut(g, 'antique-ceramic-vase-01', -3.3, .95, 3.2, 0, 1, false);
+    return { counter: [0, back + 2.6], keeper: [0, back + .7] }; },
+  clothes({ g, W, D, s, back, R }){
+    // rails of clothes on the walls, folded piles on a table, the mirror and the fitting curtain
+    const shirtGeo = IT.shirt ||= new THREE.BoxGeometry(.5, .75, .05);
+    for (const [x, z, ry] of [[-2.4, -D / 2 + .5, 0], [1.6, -D / 2 + .5, 0], [-W / 2 + .5, -.6, Math.PI / 2]]){
+      const rail = iBox(g, M2('rail', { c: 0x9aa0a6, m: .8 }), 3.2, .04, .04, x, 1.95, z); rail.rotation.y = ry;
+      for (let i = 0; i < 12; i++){ const sh = new THREE.Mesh(shirtGeo, M2('cl' + i % 7, { c: ['#c62828', '#1f4fa8', '#2e7d32', '#f5f5f5', '#6a1b4d', '#e0a21a', '#263238'][i % 7], r: .9 })); sh.userData.shared = true;
+        const t = -1.45 + i * .26; sh.position.set(x + Math.cos(ry) * t, 1.55, z - Math.sin(ry) * t); sh.rotation.y = ry + Math.PI / 2 + R(-.1, .1); g.add(sh); }
+      solidBox(s, x, z, ry ? .6 : 3.3, ry ? 3.3 : .6); }
+    phPut(g, 'ottoman-01', .4, 0, .6, 0, 1); for (let i = 0; i < 5; i++) iBox(g, M2('fold' + i, { c: ['#1f4fa8', '#e8e8e8', '#263238', '#8a1f3a', '#2e7d32'][i], r: .9 }), .4, .07, .3, .2 + (i % 2) * .4, .62 + Math.floor(i / 2) * .07, .6);
+    phPut(g, 'ornate-mirror-01', 4.6, 1, 1, -Math.PI / 2, 1.6, false);
+    iBox(g, M2('curt', { c: 0x8a1f3a, r: 1 }), 1.2, 2.2, .05, 3.6, 1.2, -D / 2 + 1.4);
+    iBox(g, M2('cctr', { map: IT.wood, r: .6 }), 2, 1, .7, 2.6, .5, 2.4); solidBox(s, 2.6, 2.4, 2, .7);
+    if (s.style === 'modern') phPut(g, 'potted-plant-01', -4.3, 0, 3.1, 0, .9);
+    return { counter: [2.6, 1.6], keeper: [2.6, 3.1] }; },
+});
+
+// ---------- the homes: شادية's and إسلام's flats (old Alexandrian), الحاج العربي's villa ----------
+Object.assign(FURN, {
+  home({ g, W, D, s, R }){
+    const carpet = iQuad(g, M2('carpet', { map: wallTex('carpet', 256, 256, (c, w, h) => { c.fillStyle = '#7a1f22'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d9b35a'; c.lineWidth = 6; c.strokeRect(14, 14, w - 28, h - 28); c.lineWidth = 2; c.strokeRect(30, 30, w - 60, h - 60); c.fillStyle = '#1f3a5a'; c.beginPath(); c.arc(w / 2, h / 2, 50, 0, 7); c.fill(); c.fillStyle = '#d9b35a'; c.beginPath(); c.arc(w / 2, h / 2, 20, 0, 7); c.fill(); grain(c, w, h, 3000, .1); }), r: 1 }), 3.4, 2.6, -.4, .012, .4, -Math.PI / 2, 0, 3.4); void carpet;
+    phPut(g, 'sofa-01', -.4, 0, -1.6, 0, 1.1); phPut(g, 'armchair-01', -2.5, 0, .4, Math.PI / 2, 1); phPut(g, 'armchair-01', 1.7, 0, .4, -Math.PI / 2, 1);
+    phPut(g, 'coffeetable-01', -.4, 0, .4, 0, .8);
+    phPut(g, 'side-table-01', -.4, 0, D / 2 - .6, Math.PI, 1); phPut(g, 'television-01', -.4, .55, D / 2 - .6, Math.PI, 1, false);
+    phPut(g, 'vintage-cabinet-01', 2.9, 0, -D / 2 + .4, 0, .9);   // the نيش
+    phPut(g, 'dining-table', 2.6, 0, 1.4, Math.PI / 2, .7); for (const dz of [-.7, .1, .9]) phPut(g, 'dining-chair-02', 3.3, 0, 1.4 + dz - .1, -Math.PI / 2, 1);
+    phPut(g, 'ceiling-fan', -.4, (s.H || 3.2) - .52, .2, 0, 1, false);
+    phPut(g, 'hanging-picture-frame-01', -2.2, 1.7, -D / 2 + .03, 0, .8, false); phPut(g, 'fancy-picture-frame-01', 1, 1.8, -D / 2 + .03, 0, 1, false); phPut(g, 'wall-clock', -.4, 2.6, -D / 2 + .03, 0, 1, false);
+    phPut(g, 'potted-plant-01', -3.8, 0, -2.6, 0, .8);
+    return { counter: [99, 99], keeper: [-.4, -1.1] }; },
+  villa({ g, W, D, H, s }){
+    // marble, two chandeliers, the salon (sofas, armchairs, the coffee table), the dining room, the نيش, the grandfather clock
+    iQuad(g, M2('marble', { map: wallTex('marble', 512, 512, (c, w, h) => { c.fillStyle = '#ebe6dc'; c.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++){ c.strokeStyle = `rgba(120,110,100,${.08 + Math.random() * .15})`; c.lineWidth = 1 + Math.random() * 2; c.beginPath(); let x = Math.random() * w, y = Math.random() * h; c.moveTo(x, y); for (let k = 0; k < 6; k++){ x += Math.random() * 80 - 40; y += Math.random() * 80 - 40; c.lineTo(x, y); } c.stroke(); } c.strokeStyle = 'rgba(90,80,70,.4)'; c.lineWidth = 2; c.strokeRect(0, 0, w, h); }), r: .15, m: .05 }), W, D, 0, .004, 0, -Math.PI / 2, 0, 2);
+    phPut(g, 'chandelier-03', -3.5, H - 1.04, -.5, 0, 1.3, false); phPut(g, 'chandelier-03', 4, H - 1.04, -.5, 0, 1.3, false);
+    // salon (left)
+    phPut(g, 'sofa-01', -3.5, 0, -3.6, 0, 1.2); phPut(g, 'sofa-01', -6.3, 0, -1, Math.PI / 2, 1.2); phPut(g, 'armchair-01', -1, 0, -1.4, -Math.PI / 2, 1); phPut(g, 'armchair-01', -1, 0, .2, -Math.PI / 2, 1);
+    phPut(g, 'coffeetable-01', -3.5, 0, -1.2, 0, 1); phPut(g, 'ottoman-01', -3.5, 0, 1.2, 0, 1);
+    iBox(g, M2('tvst', { c: 0x2a2a2a, r: .4 }), 2.4, .5, .5, -3.5, .25, -D / 2 + .35); iBox(g, M2('flat', { c: 0x0a0a0c, r: .2, m: .3 }), 2.2, 1.25, .06, -3.5, 1.55, -D / 2 + .08); iQuad(g, M2('flatS', { c: 0x1a3a6a, e: 0x2a5aa0, ei: .6, r: .1 }), 2.1, 1.15, -3.5, 1.55, -D / 2 + .115, 0, 0, 2.1);
+    // dining (right)
+    phPut(g, 'dining-table', 4, 0, -.5, 0, 1.1); for (const sx of [-1, 1]) for (const dx of [-.8, 0, .8]) phPut(g, 'dining-chair-02', 4 + dx, 0, -.5 + sx * 1, sx > 0 ? Math.PI : 0, 1);
+    phPut(g, 'vintage-cabinet-01', 4, 0, -D / 2 + .4, 0, 1);
+    phPut(g, 'vintage-grandfather-clock-01', 7.4, 0, -D / 2 + .3, 0, 1);
+    phPut(g, 'classicconsole-01', 0, 0, D / 2 - .5, Math.PI, 1); phPut(g, 'antique-ceramic-vase-01', -.4, .95, D / 2 - .5, 0, 1, false); phPut(g, 'antique-ceramic-vase-01', .4, .95, D / 2 - .5, 0, 1, false);
+    for (const x of [-6.6, 7]) phPut(g, 'potted-plant-01', x, 0, D / 2 - .7, 0, 1.1);
+    phPut(g, 'fancy-picture-frame-01', 1, 2, -D / 2 + .03, 0, 2, false); phPut(g, 'fancy-picture-frame-01', 7.9, 2, 1, -Math.PI / 2, 1.6, false);
+    phPut(g, 'greenchair-01', 6.6, 0, 2.6, -2.4, 1);
+    return { counter: [99, 99], keeper: [-1.6, 1.6] }; },
+  workshop({ g, W, D, H, s, R }){
+    // its own shell: concrete floor with oil stains, block walls, the half-open roller shutter, strip lamps
+    const conc = M2('conc', { map: wallTex('conc', 256, 256, (c, w, h) => { c.fillStyle = '#6a6762'; c.fillRect(0, 0, w, h); grain(c, w, h, 9000, .18); for (let i = 0; i < 2; i++){ const x = Math.random() * w, y = Math.random() * h, r = 18 + Math.random() * 30, gr = c.createRadialGradient(x, y, 2, x, y, r); gr.addColorStop(0, 'rgba(15,12,10,.45)'); gr.addColorStop(1, 'rgba(15,12,10,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, 2 * r, 2 * r); } }), r: .9 });
+    const block = M2('block', { map: wallTex('blockw', 256, 256, (c, w, h) => { c.fillStyle = '#8f8a80'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(40,38,34,.6)'; c.lineWidth = 3; for (let y = 0; y < h; y += 42){ c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); for (let x = (y / 42) % 2 ? 0 : 64; x < w; x += 128){ c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 42); c.stroke(); } } grain(c, w, h, 5000, .12); }), r: .95 });
+    iQuad(g, conc, W, D, 0, .002, 0, -Math.PI / 2, 0, 4); iQuad(g, M2('roofW', { c: 0x4a4844, r: 1 }), W, D, 0, H, 0, Math.PI / 2, 0, 4);
+    iQuad(g, block, W, H, 0, H / 2, -D / 2, 0, 0, 3); iQuad(g, block, D, H, -W / 2, H / 2, 0, 0, Math.PI / 2, 3); iQuad(g, block, D, H, W / 2, H / 2, 0, 0, -Math.PI / 2, 3);
+    for (const sx of [-1, 1]) iQuad(g, block, W / 2 - 2.5, H, sx * (W / 4 + 1.25), H / 2, D / 2, 0, Math.PI, 3);
+    const shut = iQuad(g, M2('shutter', { map: wallTex('shut', 128, 256, (c, w, h) => { for (let y = 0; y < h; y += 8){ c.fillStyle = y % 16 ? '#7d8a96' : '#6b7783'; c.fillRect(0, y, w, 8); } grain(c, w, h, 1500, .1); }), r: .5, m: .4 }), 5, H - 2.6, 0, 2.6 + (H - 2.6) / 2, D / 2, 0, Math.PI, 2); void shut;
+    for (const x of [-3.5, 3.5]) phPut(g, 'hanging-industrial-lamp', x, H - 1.36, -.5, 0, 1, false);
+    iBox(g, M2('lampG', { c: 0xffffff, e: 0xfff0d0, ei: 2.5 }), .3, .05, .3, -3.5, H - 1.4, -.5); iBox(g, M2('lampG', {}), .3, .05, .3, 3.5, H - 1.4, -.5);
+    // the car under its cover, the tools, the workbench and vice, the tyres, the drums, the ladder
+    phPut(g, 'covered-car', -1.8, 0, -.4, .08, 1);
+    phPut(g, 'woodentable-03', 3.8, 0, -D / 2 + .5, 0, 1.3); phPut(g, 'bench-vice-01', 3.2, 1.08, -D / 2 + .5, 0, 1.3, false); phPut(g, 'vintage-radio-transceiver', 4.4, 1.08, -D / 2 + .5, 0, .7, false);
+    phPut(g, 'metal-tool-chest', 5.9, 0, -D / 2 + .4, 0, 1.3); phPut(g, 'tool-cart', 2.2, 0, .8, -.4, 1);
+    phPut(g, 'worn-metal-rack', -W / 2 + .4, 0, -3.2, Math.PI / 2, 1.1); phPut(g, 'worn-metal-rack', -W / 2 + .4, 0, -2, Math.PI / 2, 1.1);
+    for (let i = 0; i < 4; i++) phPut(g, 'metal-jerrycan', -W / 2 + .4, .02 + (i % 2) * .65, -3.4 + Math.floor(i / 2) * 1.2, Math.PI / 2, 1, false);
+    for (let i = 0; i < 5; i++) phPut(g, 'old-tyre', W / 2 - .3 - (i % 2) * .05, 0, 1.2 + i * .2, -Math.PI / 2 + R(-.15, .15), 1, i === 0);
+    for (const [x, z, n] of [[5.6, 3.6, 'barrel-01'], [6.2, 3.2, 'barrel-02'], [5.9, 2.6, 'barrel-01']]) phPut(g, n, x, 0, z, R(0, 6), 1);
+    phPut(g, 'ladder-sectioned-01', -W / 2 + .25, 0, 2.2, Math.PI / 2, 1); phPut(g, 'hand-truck', -4.6, 0, 3.4, .6, 1);
+    for (let i = 0; i < 3; i++) phPut(g, 'cardboard-box-01', -5.8 + (i % 2) * .5, Math.floor(i / 2) * .34, 3.6, R(0, 1), 1);
+    return { counter: [99, 99], keeper: [3.8, -D / 2 + 1.4] }; },
+});
+
+// ---------- the new rooms, their doors outside ----------
+const ROOMS2 = [];
+let r2i = 0;
+function room2(o){
+  const k = r2i++, W = o.W || ROOM.W, D = o.D || ROOM.D;
+  const s = { items: [], keeper: null, ...o, room: { x: 5440 + k * 40, z: 5520 }, keeperN: null };
+  s.doorIn = new THREE.Vector3(s.room.x, 0, s.room.z + D / 2 - .6);
+  s.counter = new THREE.Vector3(1e6, 0, 1e6); s.keeperAt = new THREE.Vector3(s.room.x, .15, s.room.z);
+  SHOPS.push(s); ROOMS2.push(s); return s;
+}
+const doorMat2 = new THREE.MeshStandardMaterial({ map: doorTex, roughness: .8, color: 0xb8a48c });
+function door2(x, z, ry, w = 1.4, h = 2.3){ const d = new THREE.Mesh(new THREE.PlaneGeometry(w, h), doorMat2); d.position.set(x, h / 2 + .15, z); d.rotation.y = ry; scene.add(d); }
+// the city kinds without a stage-19 room: a base room each (the city's shops of that kind open it)
+const KIND2 = {
+  butcher: { name: 'جزارة', keeper: 'المعلم سيد الجزار', items: [{ label: 'كيلو لحمة', price: 35, hp: 0, say: 'لحمة بلدي من الآخر' }, { label: 'سندوتش كبدة', price: 10, hp: 35, say: 'كبدة إسكندراني' }] },
+  fish: { name: 'أسماك', keeper: 'الريس حمدي', items: [{ label: 'سمك بوري مشوي', price: 30, hp: 70, say: 'من البحر للطاسة' }, { label: 'جمبري', price: 45, hp: 90, say: 'جمبري أنفوشي' }] },
+  books: { name: 'مكتبة', keeper: 'عم حسين', items: [{ label: 'جرنال النهارده', price: 3, say: 'اقرا الحوادث', fx: 'talk' }, { label: 'كتاب', price: 20, say: 'كتاب حلو هيعجبك', fx: 'talk' }] },
+  sweets: { name: 'حلواني', keeper: 'الحاج ماجد', items: [{ label: 'بسبوسة', price: 8, hp: 25, say: 'بالسمنة البلدي' }, { label: 'جاتوه', price: 12, hp: 30, say: 'ألف هنا' }] },
+  gold: { name: 'جواهرجي', keeper: 'الحاج بطرس', items: [{ label: 'خاتم فضة (هدية)', price: 150, say: 'هتفرّحها' }, { label: 'سلسلة دهب (هدية)', price: 900, say: 'دهب عيار ٢١… مبروك' }] },
+  clothes: { name: 'هدوم', keeper: 'كابتن وليد', items: [] },
+};
+for (const [id, d] of Object.entries(KIND2)) room2({ id, ...d, out: new THREE.Vector3(1e6, 0, 1e6), outYaw: 0, color: '#333', base2: true });
+// the city's shops of these trades go into their own rooms now
+Object.assign(CSHOP_KIND, { butcher: 'butcher', fish: 'fish', books: 'books', sweets: 'sweets', gold: 'gold', clothes: 'clothes' });
+{ const _ecs2 = enterCityShop; enterCityShop = function(s){
+  const kind = CSHOP_KIND[s.k]; const base = ROOMS2.find(b => b.base2 && b.id === kind);
+  if (!base) return _ecs2(s);
+  const px = CSHOP_PROXY[kind] ||= Object.create(base);
+  px.name = s.name; px.out = new THREE.Vector3(s.door.x, .15, s.door.z); px.outYaw = s.door.yaw; px.style = styleAt(s.x, s.z); px.seed = Math.round(s.x * 7 + s.z * 13) || 1; px.keeper = s.keeper || base.keeper;
+  enterShop(px);
+}; }
+// the story's places
+if (typeof STORY_HOUSES !== 'undefined'){
+  for (const [k, h] of Object.entries(STORY_HOUSES)){ const d = h.door;
+    room2({ id: 'home', name: h.name, out: new THREE.Vector3(d.x, .15, d.z + 1), outYaw: 0, W: 9, D: 7, H: 3.2, style: 'old', seed: k === 'shadia' ? 5 : 11, lightK: .9, color: '#5a2a14' }); }
+}
+if (typeof VILLA !== 'undefined' && VILLA.cx !== undefined){
+  room2({ id: 'villa', name: 'فيلا الحاج العربي', out: new THREE.Vector3(VILLA.cx + 6.5, .15, VILLA.cz + .9), outYaw: 0, W: 16, D: 12, H: 3.8, style: 'modern', seed: 3, cam: 4.6, lightK: 1.3, color: '#8a6a1a' });
+}
+{ const f = RLV(269, .15, 86.25);   // Shams's workshop: a small door in the front of the garage (the story's scenes stay in front of it)
+  door2(f.x, f.z, 0, 1.2, 2.2);
+  room2({ id: 'workshop', name: 'ورشة الأسطى شمس', out: new THREE.Vector3(f.x, .15, f.z + 1.1), outYaw: 0, W: 14, D: 11, H: 5, ownShell: true, style: 'old', seed: 7, cam: 4.4, lightK: 1.2, color: '#20262c' }); }
+
+// what you can do inside the places without a counter (and the clothes shop's counter opens the clothes)
+{ const _sa = shopAction; shopAction = function(){
+  const s = SHOPIN.s; if (!s || !ROOMS2.includes(s) && !(s.base2 || Object.getPrototypeOf(s) && Object.getPrototypeOf(s).base2)) return _sa();
+  const p = hero.pos;
+  if (Math.hypot(p.x - s.doorIn.x, p.z - s.doorIn.z) < 1.4) return { text: `اخرج من ${s.name}`, fn: exitShop };
+  if (s.id === 'clothes' && Math.hypot(p.x - s.counter.x, p.z - s.counter.z) < 2.4) return { text: 'اتفرج على الهدوم', fn: () => { if (typeof openShop === 'function') openShop(); } };
+  if (s.items && s.items.length && Math.hypot(p.x - s.counter.x, p.z - s.counter.z) < 2.4) return { text: `اشتري من ${s.keeper}`, fn: () => openShopMenu(s) };
+  return null;
+}; }
+// in the homes: the family; at the villa: the maid; in the workshop: the apprentice (only outside the story's own scenes there)
+const HOMEFOLK = { home: ['أم شادية', 'أم إسلام'], villa: ['داده سعاد'], workshop: ['صبي الورشة'] };
+for (const s of ROOMS2) if (HOMEFOLK[s.id]) s.keeper = s.id === 'home' ? HOMEFOLK.home[s.seed === 5 ? 0 : 1] : HOMEFOLK[s.id][0];
+{ const LINES = { home: ['اتفضل يا ابني… البيت بيتك', 'تشرب شاي؟', 'سلّم على أمك'], villa: ['الحاج مش هنا دلوقتي', 'اتفضل استنى في الصالون', 'متلمسش حاجة يا ابني'], workshop: ['الأسطى مش موجود', 'محتاج حاجة؟', 'خلي بالك من الزيت'] };
+  for (const s of ROOMS2) if (LINES[s.id]) s.onEnter = r => setTimeout(() => { if (SHOPIN.s === r && r.keeperN) say(r.keeperN, rpick(LINES[r.id]), 2.4); }, 900); }
+
+// ---------- the port warehouse: real stock (racks, crates, drums, lamps, a hand truck) ----------
+(async () => {
+  if (typeof PORT === 'undefined' || !PORT.shed) return;
+  const need = ['worn-metal-rack', 'wooden-crate-01', 'wooden-crate-02', 'barrel-01', 'barrel-02', 'hanging-industrial-lamp', 'hand-truck', 'industrial-storage-cart', 'cardboard-box-01'];
+  for (let i = 0; i < 120 && !(PH_WAIT['cashregister-01']); i++) await new Promise(r => setTimeout(r, 1000));   // after the stage 19 set
+  await phNeed(need);
+  const { x0, x1, z0, z1 } = PORT.shed, g = new THREE.Group(); scene.add(g);
+  const put = (n, x, y, z, ry = 0, s = 1, solid = true) => { const M = PHM[n]; if (!M) return; const o = new THREE.Group(); for (const p of M.parts){ const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = !LOW; m.receiveShadow = true; o.add(m); } o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); g.add(o);
+    if (solid){ o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); ogAdd({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z }); } };
+  for (let i = 0; i < 5; i++) put('worn-metal-rack', x0 + 13.5 + i * 1.6, .17, z0 + .7, 0, 1.1);
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 2; k++) put(k ? 'wooden-crate-02' : 'cardboard-box-01', x0 + 13.4 + i * 1.6, .17 + .03 + (k ? 1.15 : .02), z0 + .7, 0, k ? .8 : 1, false);
+  for (const [x, z, n] of [[x1 - 1.2, z0 + 9.5, 'barrel-01'], [x1 - 1.9, z0 + 10.2, 'barrel-02'], [x1 - 1.2, z0 + 10.9, 'barrel-01'], [x1 - 2, z0 + 11.6, 'barrel-02']]) put(n, x, .17, z, Math.random() * 6, 1);
+  put('industrial-storage-cart', x1 - 2.2, .17, z0 + 4, Math.PI / 2, 1); put('hand-truck', x0 + 12.4, .17, z1 - 2.4, .5, 1);
+  for (let i = 0; i < 4; i++) put('wooden-crate-01', x1 - 1.4, .17 + i * .36, z0 + 2.2, 0, 1, i === 0);
+  for (const x of [x0 + 5, (x0 + x1) / 2, x1 - 5]) put('hanging-industrial-lamp', x, 8 - 1.36, (z0 + z1) / 2, 0, 1, false);
+})();
+
 // ---- 20-story.js ----
 // ================= story: طيارة الجامد =================
 let STORY_KEY = 'ty_story_v2';   // the save slot (20b-open-world.js picks it)
@@ -12765,4 +13343,4 @@ renderer.setAnimationLoop(() => { const raw = clock.getDelta(), dt = Math.min(ra
   if (state === 'play'){ fpsAcc += raw; fpsN++; if (fpsN >= 150){ const avg = fpsAcc/fpsN; if (avg > 1/30 && pxr > .8){ pxr = Math.max(.8, pxr - .2); renderer.setPixelRatio(pxr); renderer.setSize(innerWidth, innerHeight); } else if (avg > 1/24 && sun.castShadow){ sun.castShadow = false; } else if (avg > 1/24 && GFX !== 'low'){ GFX = 'low'; applyGfx(); gfxWorld(); renderGfxBtns(); pxr = renderer.getPixelRatio(); }   /* still slow: light graphics for this session (not saved) */ fpsAcc = 0; fpsN = 0; } } });
 renderModes();
 loadDone(); introOnLoad();
-window.__game = { hero, enemy, wanted, vehicles, npcs, keys, get state(){ return state; }, get mode(){ return modeObj; }, startMode, action, punch, dbg: { rinfo(){ return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; }, camShot(x, y, z, lx, lz){ CUT.on = true; camera.position.set(x, y, z); lookAt.set(lx, 0, lz); camera.lookAt(lookAt); }, camOff(){ CUT.on = false; }, graphNearest, obstacles, keysDown: keys, GLASS_SPOTS, crimeTest: () => crime("assault", heroAt(), 3), spawnPoint: (a, b, c) => spawnPoint(a, b, c), MS, graphRoute, inWorld: (x, z) => inWorld(x, z), staticBlocked: (x, z, p) => staticBlocked(x, z, p), SETS, BEACHES, LM, CAVE, freeSpot, THREE, shopAtlas, npcDie, P3, groundHit, MEL, WHEEL, COAST, SFR, PL, PL2, SPOT, STORYP, PIER, PORT, MERGED, STOPS, cityR, staticBlocked, inWorld, SETS, feluccas, launches, POL_STATION, SHOPS, cityPreload, MS, curM, storyTarget, LOT, CFOOT, traffic, obstacles, OG, get SAVE(){ return SAVE; }, ST2, CUT, HOUSE, get FRIENDS(){ return FRIENDS; }, setTime(h){ applyTimeOfDay(h); }, SKYX, get CBEACHES(){ return CBEACHES; }, get CFOOT(){ return CFOOT; }, CTRAM, ctAt, traffic, cityDistrict, gpsPlaces: () => gpsPlaces(), setOrbit(a){ CAM.orbit = CAM.orbitSm = a; }, setCam(d, tilt){ camTarget = camDist = d; if (tilt != null) CAM.tilt = tilt; }, CITY, CGRAPH, cityR, cityDistrict, CITY_CH, CCH, enterVehicle, exitVehicle: (f) => exitVehicle(f), get nearAction(){ return nearAction; }, OWS, playAs, switchTo, openWheel2, GARAGES, OW_LEFT, OW_MADE, storeCar, takeOut, openSaves, openDone, completion, setSlot, get SLOT(){ return SLOT; }, SW, tayaraD, get SAVE(){ return SAVE; }, owMissionAction, CLIPS, get clipsReady(){ return CLIPS_READY; }, get cam(){ return { yaw: camYaw, p: camera.position.clone(), l: lookAt.clone() }; }, GM, GPS, openMap, gpsPlaces, get state(){ return state; }, DSC, deathScene, heroDamage, busted, hudHint, hudCounter, subtitle, say, banner, setObjective, CMOVE, MOVE, ledgeAt, startPipe, takeStairs, toggleHideCar, polSightR, roofTop, buildings, OG, heroGround, LIFE, BREAK, startEvent, endEvent, streetDrama, shopsPanic, greet, provoke, npcLaunch, thiefChase, startFilming, CHAIRM, streetLifeUpdate, CARANIM, animEnter, animExit, animJack, carDamaged, explode, crackGlass, DEBRIS, heroMoto, carjackTarget, SAMP, playS, GSND, playGun, ROADS_X, ROADS_Z, spawnPoint, aiDrive, copSpawn, copHit, roadBlock, polUnit, onScreen, crossTarget, SHELLM, WMODEL, AIM_RAISE, GW, GUN, AMMO, BLOOD, FX, MOLO, fireGun, gunPress, gunRelease, throwMolotov, startReload, buyAmmo, openWheel, closeWheel, aimTarget, traceShot, MEL, STRIKES, FSTYLE, PROPS, attackPress, attackRelease, blockPress, blockRelease, grabPress, meleeHitNPC, styleOf, pickProp, updateNPC, showActor, hideActor, shadiaD, haidyD, kamelD, POL, crime, wantedUp, polEnd, busted, carjack, carjackTarget, isTheft, TL, tlPhase, tlFor, CROWD, CROSSERS, traffic, crowdWanted, trafficWanted, TOD, applyTimeOfDay, MOVE, wantJump, SEA_STAIRS, heroGround, joy, NILE_Z, WATER_Y, get camYaw(){ return camYaw; }, WEAP, setWeapon, POL, GPS, gpsSet, gpsPlaces, openPhone, closePhone, PHONE, ACTS, actStart, TUTS, inSea, vCircles, CUT, MS, curM, NARR, setRain, giveStick, launches, arabiCar, setCam: (d, tl) => { camTarget = camDist = d; CAM.tilt = tl; }, tram, TRAMR, SHOPS, enterShop, exitShop, FORT, VILLA, traffic, vehicles, heroCar, copCar, enterVehicle, CAM, pedal, joy, dom: { DOM, round10, newDominoMatch, newDominoRound, commitPlayer, aiLegal, aiEval, unseenBy, DOM_AI, aiTurn, babCounts, isBlocked, hand: s => DOM.hands[s] }, say, failMission, skipMission, uiBack, startReplay, ST2, REPLAY, EASY, get SAVE(){ return SAVE; }, get DIFF(){ return DIFF; }, RIG_MS, renderer, scene, camera, SFX, spawnThugs, npcWear3D, playIntroSeq, endIntro, makePosterImage, introLayout, VOICE, playVoice, vHash, voiceLeft, heroCheer, cats, mesa, PROG_R: () => PROG.ramadan, nightVisuals, openGarage, applyGarage, GARAGE_POS, TW, openTawla, twRoll, twPlayerMove, twStartGame, closeTawla, sequences, TAWLA_SPOT, ACT, ACTS, actStart, actEnd, kameenSpawn, pigeons, RAMPS, parkCar, LOT, PEN, COOP, PROG, ACH, achCheck, openAch, openPhoto, closePhoto, takePhoto, PHOTO, goldGlasses, staticBlocked, blocked, obstacles, freeSpot, SPOT, STOPS, ST, AH, FL, DOM, ahwaTap, ahwaHold, foulTap, stationBtn, enterStation, exitStation, openDomino, playerPick, SA, SF, get SAVE(){ return SAVE; }, startJob, endJob, race, buyVehicle, MS, ST2, CUT, JOB, RHY, HOUSE, TOD, boss, pickups, checkpoints, idx, curM, finishMission, failMission, applyStoryWorld, playCut, dlgTap, applyTimeOfDay, enterHouse, exitHouse, houseAction, openTransit, ride, startPizzaJob, startTukJob, endJob2, playWedding, rhyHit, pizzaMoto, tukVeh, arabiMoto, heroMoto, storyAction, openShop, renderModes, thief, thiefStart, thiefCaught, islamD, CAM }, step(n=60){ for (let i=0;i<n;i++){ elapsed += 1/60; update(1/60, elapsed); } renderer.render(scene, camera); } };
+window.__game = { hero, enemy, wanted, vehicles, npcs, keys, get state(){ return state; }, get mode(){ return modeObj; }, startMode, action, punch, dbg: { rinfo(){ return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; }, camShot(x, y, z, lx, lz){ CUT.on = true; camera.position.set(x, y, z); lookAt.set(lx, 0, lz); camera.lookAt(lookAt); }, camOff(){ CUT.on = false; }, graphNearest, obstacles, keysDown: keys, GLASS_SPOTS, crimeTest: () => crime("assault", heroAt(), 3), spawnPoint: (a, b, c) => spawnPoint(a, b, c), MS, graphRoute, inWorld: (x, z) => inWorld(x, z), staticBlocked: (x, z, p) => staticBlocked(x, z, p), SETS, BEACHES, LM, CAVE, freeSpot, THREE, shopAtlas, npcDie, P3, groundHit, MEL, WHEEL, COAST, SFR, PL, PL2, SPOT, STORYP, PIER, PORT, MERGED, STOPS, cityR, staticBlocked, inWorld, SETS, feluccas, launches, POL_STATION, SHOPS, cityPreload, MS, curM, storyTarget, INT, FEAT, PHM, phLoad, phNeed, ROOMS2, ROOM_NEEDS, enterCityShop, enterHouse, exitHouse, get houseLevel(){ return houseLevel(); }, houseVisual, enterShop, exitShop, CSHOPS, SHOPIN, LOT, CFOOT, traffic, obstacles, OG, get SAVE(){ return SAVE; }, ST2, CUT, HOUSE, get FRIENDS(){ return FRIENDS; }, setTime(h){ applyTimeOfDay(h); }, SKYX, get CBEACHES(){ return CBEACHES; }, get CFOOT(){ return CFOOT; }, CTRAM, ctAt, traffic, cityDistrict, gpsPlaces: () => gpsPlaces(), setOrbit(a){ CAM.orbit = CAM.orbitSm = a; }, setCam(d, tilt){ camTarget = camDist = d; if (tilt != null) CAM.tilt = tilt; }, CITY, CGRAPH, cityR, cityDistrict, CITY_CH, CCH, enterVehicle, exitVehicle: (f) => exitVehicle(f), get nearAction(){ return nearAction; }, OWS, playAs, switchTo, openWheel2, GARAGES, OW_LEFT, OW_MADE, storeCar, takeOut, openSaves, openDone, completion, setSlot, get SLOT(){ return SLOT; }, SW, tayaraD, get SAVE(){ return SAVE; }, owMissionAction, CLIPS, get clipsReady(){ return CLIPS_READY; }, get cam(){ return { yaw: camYaw, p: camera.position.clone(), l: lookAt.clone() }; }, GM, GPS, openMap, gpsPlaces, get state(){ return state; }, DSC, deathScene, heroDamage, busted, hudHint, hudCounter, subtitle, say, banner, setObjective, CMOVE, MOVE, ledgeAt, startPipe, takeStairs, toggleHideCar, polSightR, roofTop, buildings, OG, heroGround, LIFE, BREAK, startEvent, endEvent, streetDrama, shopsPanic, greet, provoke, npcLaunch, thiefChase, startFilming, CHAIRM, streetLifeUpdate, CARANIM, animEnter, animExit, animJack, carDamaged, explode, crackGlass, DEBRIS, heroMoto, carjackTarget, SAMP, playS, GSND, playGun, ROADS_X, ROADS_Z, spawnPoint, aiDrive, copSpawn, copHit, roadBlock, polUnit, onScreen, crossTarget, SHELLM, WMODEL, AIM_RAISE, GW, GUN, AMMO, BLOOD, FX, MOLO, fireGun, gunPress, gunRelease, throwMolotov, startReload, buyAmmo, openWheel, closeWheel, aimTarget, traceShot, MEL, STRIKES, FSTYLE, PROPS, attackPress, attackRelease, blockPress, blockRelease, grabPress, meleeHitNPC, styleOf, pickProp, updateNPC, showActor, hideActor, shadiaD, haidyD, kamelD, POL, crime, wantedUp, polEnd, busted, carjack, carjackTarget, isTheft, TL, tlPhase, tlFor, CROWD, CROSSERS, traffic, crowdWanted, trafficWanted, TOD, applyTimeOfDay, MOVE, wantJump, SEA_STAIRS, heroGround, joy, NILE_Z, WATER_Y, get camYaw(){ return camYaw; }, WEAP, setWeapon, POL, GPS, gpsSet, gpsPlaces, openPhone, closePhone, PHONE, ACTS, actStart, TUTS, inSea, vCircles, CUT, MS, curM, NARR, setRain, giveStick, launches, arabiCar, setCam: (d, tl) => { camTarget = camDist = d; CAM.tilt = tl; }, tram, TRAMR, SHOPS, enterShop, exitShop, FORT, VILLA, traffic, vehicles, heroCar, copCar, enterVehicle, CAM, pedal, joy, dom: { DOM, round10, newDominoMatch, newDominoRound, commitPlayer, aiLegal, aiEval, unseenBy, DOM_AI, aiTurn, babCounts, isBlocked, hand: s => DOM.hands[s] }, say, failMission, skipMission, uiBack, startReplay, ST2, REPLAY, EASY, get SAVE(){ return SAVE; }, get DIFF(){ return DIFF; }, RIG_MS, renderer, scene, camera, SFX, spawnThugs, npcWear3D, playIntroSeq, endIntro, makePosterImage, introLayout, VOICE, playVoice, vHash, voiceLeft, heroCheer, cats, mesa, PROG_R: () => PROG.ramadan, nightVisuals, openGarage, applyGarage, GARAGE_POS, TW, openTawla, twRoll, twPlayerMove, twStartGame, closeTawla, sequences, TAWLA_SPOT, ACT, ACTS, actStart, actEnd, kameenSpawn, pigeons, RAMPS, parkCar, LOT, PEN, COOP, PROG, ACH, achCheck, openAch, openPhoto, closePhoto, takePhoto, PHOTO, goldGlasses, staticBlocked, blocked, obstacles, freeSpot, SPOT, STOPS, ST, AH, FL, DOM, ahwaTap, ahwaHold, foulTap, stationBtn, enterStation, exitStation, openDomino, playerPick, SA, SF, get SAVE(){ return SAVE; }, startJob, endJob, race, buyVehicle, MS, ST2, CUT, JOB, RHY, HOUSE, TOD, boss, pickups, checkpoints, idx, curM, finishMission, failMission, applyStoryWorld, playCut, dlgTap, applyTimeOfDay, enterHouse, exitHouse, houseAction, openTransit, ride, startPizzaJob, startTukJob, endJob2, playWedding, rhyHit, pizzaMoto, tukVeh, arabiMoto, heroMoto, storyAction, openShop, renderModes, thief, thiefStart, thiefCaught, islamD, CAM }, step(n=60){ for (let i=0;i<n;i++){ elapsed += 1/60; update(1/60, elapsed); } renderer.render(scene, camera); } };
