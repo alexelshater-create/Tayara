@@ -2760,7 +2760,7 @@ function noise(dur, freq, vol, delay=0, type='lowpass', out){
   const t = AC.currentTime + delay, s = AC.createBufferSource(); s.buffer = noiseBuf; const f = AC.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = AC.createGain(); env(g, t, .002, dur, vol); s.connect(f); f.connect(g); g.connect(out || sfx); s.start(t); s.stop(t+dur+.05);
 }
 const thwack = () => { if (!playS('punch', .85)){ noise(.18, 900, .6); tone(160, 60, .15, 'sine', .4); } };   // a real punch (09c)
-const horn = () => { tone(415, 415, .16, 'square', .07); tone(523, 523, .16, 'square', .05); tone(415, 415, .22, 'square', .07, .22); tone(523, 523, .22, 'square', .05, .22); };
+let horn = () => { tone(415, 415, .16, 'square', .07); tone(523, 523, .16, 'square', .05); tone(415, 415, .22, 'square', .07, .22); tone(523, 523, .22, 'square', .05, .22); };
 const clink = () => { tone(2600, 2500, .25, 'sine', .08); tone(3400, 3300, .2, 'sine', .05, .05); };
 const coin = () => { tone(880,1320,.12,'square',.07); tone(1320,1760,.16,'square',.06,.08); };
 // original mahraganat-style beat (maqsum rhythm, hijaz riff): only during the wedding dance game
@@ -11673,6 +11673,261 @@ function khayamiyaTex(){
 }
 window.__real = { CTRAM: typeof CTRAM !== 'undefined' ? CTRAM : null, CITY: typeof CITY !== 'undefined' ? CITY : null, VILLA: typeof VILLA !== 'undefined' ? VILLA : null, FISH: typeof FISH_SPOTS !== 'undefined' ? FISH_SPOTS : [], HANTOUR: typeof HANTOUR !== 'undefined' ? HANTOUR : null, LL: typeof cityLL === 'function' ? cityLL : null };   // for the tests
 setTimeout(function expo(){ try { window.__real.more = { wedding, ramadan, lvlGroups, GAS, WHEEL, pigeons, COOP, heliMake, stallLists }; } catch (e){ setTimeout(expo, 500); } }, 0);   // for the tests
+
+// ---- 19zzzzzzzzzzzzzzz-look.js ----
+// ================= stage 22: your look — the clothes you buy, the barber, the gym (on the hero's own model) =================
+// The hero is one textured mesh, so the shops don't swap models: a shader on his own material re-dyes the shirt, the
+// trousers and the shoes (the texture's folds and shading stay, only the cloth colour / pattern changes; skin stays skin),
+// the barber shaves the head to zero or grows a beard (stubble on the jaw), and the gym makes the arms, shoulders and
+// chest fuller (pushed out along the surface, weighted by the arm and chest bones). Kept in the save (ty_look, ty_fit).
+const LOOK = { s: (() => { try { return JSON.parse(store.get('ty_look') || '{}'); } catch (e){ return {}; } })(), mesh: null, U: null };
+const LOOK_SAVE = () => store.set('ty_look', JSON.stringify(LOOK.s));
+const LOOK_COLS = { white: 0xeeeeea, black: 0x1c1c1e, navy: 0x1f2a44, blue: 0x2f5fa8, jeans: 0x3a5577, red: 0xa82424, beige: 0xc8b48c, brown: 0x6b4a2e, olive: 0x5a6238, grey: 0x7a7e84, wine: 0x6a1f2e };
+// per-vertex: how much it belongs to the shirt / the trousers / the shoes / the head, from the rig's skin weights; and the muscle weight
+function lookAttrs(R){
+  const g = R.mesh.geometry; if (g.attributes.aLook) return;
+  const names = R.mesh.skeleton.bones.map(b => b.name), si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = si.count;
+  const TOP = new Set(['spine', 'chest', 'upperArmL', 'upperArmR', 'lowerArmL', 'lowerArmR']), BOT = new Set(['pelvis', 'upperLegL', 'upperLegR', 'lowerLegL', 'lowerLegR']), SHOE = new Set(['footL', 'footR']), HEAD = new Set(['head', 'neck']);
+  const MUS = { upperArmL: 1, upperArmR: 1, lowerArmL: .7, lowerArmR: .7, chest: .8, spine: .35 };
+  const look = new Float32Array(n * 4), mus = new Float32Array(n);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++){ const b = names[si.getComponent(i, k)], w = sw.getComponent(i, k); if (!w) continue;
+    if (TOP.has(b)) look[i * 4] += w; else if (BOT.has(b)) look[i * 4 + 1] += w; else if (SHOE.has(b)) look[i * 4 + 2] += w; else if (HEAD.has(b)) look[i * 4 + 3] += w; mus[i] += (MUS[b] || 0) * w; }
+  g.setAttribute('aLook', new THREE.BufferAttribute(look, 4)); g.setAttribute('aMus', new THREE.BufferAttribute(mus, 1));
+}
+function lookMaterial(R){
+  const m = R.mesh.material.clone(), J = R.J, H = R.H || (J.top ? J.top.y : 1.8);
+  const U = LOOK.U = { uTop: { value: new THREE.Color() }, uTop2: { value: new THREE.Color() }, uTopOn: { value: 0 }, uPat: { value: 0 }, uBot: { value: new THREE.Color() }, uBotOn: { value: 0 },
+    uShoe: { value: new THREE.Color() }, uShoeOn: { value: 0 }, uBeard: { value: 0 }, uZero: { value: 0 }, uMuscle: { value: 0 },
+    uJaw: { value: new THREE.Vector4(J.neck.y + .012 * H, J.head.y + .022 * H, J.head.z, .95 * H) } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'attribute vec4 aLook;\nattribute float aMus;\nuniform float uMuscle;\nvarying vec4 vLook;\nvarying vec3 vObj;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += objectNormal * aMus * uMuscle; vLook = aLook; vObj = position;');
+    sh.fragmentShader = 'uniform vec3 uTop, uTop2, uBot, uShoe; uniform float uTopOn, uPat, uBotOn, uShoeOn, uBeard, uZero; uniform vec4 uJaw;\nvarying vec4 vLook;\nvarying vec3 vObj;\n'
+      + 'float lkHash(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n'
+      + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  { vec3 c = diffuseColor.rgb; float lum = dot(c, vec3(.299, .587, .114));
+    float skin = step(.08, c.r - c.b) * step(c.b, c.g) * step(.12, c.r) * step(c.g, c.r * .92);
+    float shade = .3 + lum * 2.1;
+    if (uTopOn > .5){ float pat = uPat < .5 ? 0. : uPat < 1.5 ? step(.5, fract(vObj.y * 16.)) : step(.5, fract(vObj.y * 9.)) * .6 + step(.5, fract(vObj.x * 9.)) * .6;
+      vec3 t = mix(uTop, uTop2, clamp(pat, 0., 1.)); c = mix(c, t * shade, clamp(vLook.x * 1.4 - .2, 0., 1.) * (1. - skin)); }
+    if (uBotOn > .5) c = mix(c, uBot * shade, clamp(vLook.y * 1.4 - .2, 0., 1.) * (1. - skin));
+    if (uShoeOn > .5) c = mix(c, uShoe * (.35 + lum * 1.6), clamp(vLook.z * 1.5 - .2, 0., 1.) * (1. - skin));
+    // the jaw and the upper lip: stubble, or a full beard
+    if (uBeard > 0.){ float jaw = vLook.w * step(uJaw.x, vObj.y) * (1. - smoothstep(uJaw.y - .012, uJaw.y + .004, vObj.y)) * smoothstep(uJaw.z - .01, uJaw.z + .03, vObj.z);
+      float dots = step(.45 - uBeard * .3, lkHash(floor(vObj * 900.))); c = mix(c, vec3(.035, .028, .024), jaw * skin * mix(dots * .8, .92, uBeard * uBeard)); }
+    // shaved to zero: the dark hair on the top of the head becomes skin with a blue-grey shadow of stubble
+    if (uZero > .5){ float top = vLook.w * smoothstep(uJaw.w - .01, uJaw.w + .01, vObj.y) * step(lum, .16); c = mix(c, mix(vec3(.2, .14, .11), vec3(.05, .04, .04), step(.55, lkHash(floor(vObj * 800.)))), top); }
+    diffuseColor.rgb = c; }`);
+  };
+  m.customProgramCacheKey = () => 'heroLook';
+  return m;
+}
+function lookApply(){
+  const R = hero.d && hero.d.R; if (!R || !R.mesh || !R.J) return;
+  if (LOOK.mesh !== R.mesh){ lookAttrs(R); const m = lookMaterial(R); R.mesh.material = m; if (hero.d.mats) hero.d.mats[0] = m; LOOK.mesh = R.mesh; }
+  const s = LOOK.s, U = LOOK.U, C = k => LOOK_COLS[k] ?? 0xffffff;
+  U.uTopOn.value = s.top ? 1 : 0; if (s.top){ U.uTop.value.setHex(C(s.top)); U.uTop2.value.setHex(C(s.top2 || 'white')); U.uPat.value = s.pat || 0; }
+  U.uBotOn.value = s.bot ? 1 : 0; if (s.bot) U.uBot.value.setHex(C(s.bot));
+  U.uShoeOn.value = s.shoe ? 1 : 0; if (s.shoe) U.uShoe.value.setHex(C(s.shoe));
+  U.uBeard.value = s.beard || 0; U.uZero.value = s.zero ? 1 : 0;
+  U.uMuscle.value = (+store.get('ty_fit') || 0) / 5 * .018 * (R.H ? R.H / 1.8 : 1);
+}
+// the shops: the clothes shop, the barber
+const LOOK_ITEMS = {
+  clothes: [
+    { label: 'تيشيرت أبيض', price: 80, look: { top: 'white', pat: 0 } }, { label: 'تيشيرت أسود', price: 80, look: { top: 'black', pat: 0 } },
+    { label: 'قميص مقلّم أزرق', price: 120, look: { top: 'blue', top2: 'white', pat: 1 } }, { label: 'قميص كاروهات نبيتي', price: 130, look: { top: 'wine', top2: 'black', pat: 2 } },
+    { label: 'تيشيرت زيتي', price: 90, look: { top: 'olive', pat: 0 } }, { label: 'بنطلون جينز', price: 150, look: { bot: 'jeans' } }, { label: 'بنطلون كحلي', price: 120, look: { bot: 'navy' } },
+    { label: 'بنطلون بيج', price: 120, look: { bot: 'beige' } }, { label: 'كوتشي أبيض', price: 200, look: { shoe: 'white' } }, { label: 'جزمة سودا', price: 180, look: { shoe: 'black' } },
+    { label: 'رجّع لبسك القديم', price: 0, look: { top: null, bot: null, shoe: null } } ],
+  barber: [
+    { label: 'حلاقة زيرو', price: 20, look: { zero: true } }, { label: 'سيب شعرك يطول', price: 0, look: { zero: false } },
+    { label: 'دقن خفيفة (سكسوكة)', price: 15, look: { beard: .45 } }, { label: 'دقن كاملة', price: 25, look: { beard: 1 } }, { label: 'حلاقة دقن على الزيرو', price: 10, look: { beard: 0 } } ],
+};
+{ const add = (s, list) => { if (!s || s._look) return; s._look = true; s.items = [...list, ...(s.items || []).filter(it => !it.look)]; };
+  for (const d of SHOP_DEFS) if (d.id === 'barber') d.items = [...LOOK_ITEMS.barber, ...d.items];
+  for (const s of SHOPS) if (s.id === 'barber') add(s, LOOK_ITEMS.barber);
+  if (typeof ROOMS2 !== 'undefined') for (const r of ROOMS2) if (r.id === 'clothes') r.items = LOOK_ITEMS.clothes.slice();   // the clothes shops had nothing to sell
+}
+{ const _ba = buyAt; buyAt = function(s, it){
+  if (!it.look) return _ba(s, it);
+  if (hero.money < it.price){ _ba(s, it); return; }
+  hero.money -= it.price; closePanel(); if (it.price) coin(); else clink();
+  for (const [k, v] of Object.entries(it.look)) if (v === null || v === false) delete LOOK.s[k]; else LOOK.s[k] = v;
+  LOOK_SAVE(); lookApply(); banner(it.price ? 'شكلك اتغيّر… بقيت جامد' : 'رجعت زي ما كنت', 'ok', 2.2);
+  if (s.keeperN) say(s.keeperN, rpick(['نعيماً يا معلم', 'لايق عليك', 'بقيت عريس']), 2.4);
+}; }
+// the gym: each level shows on the body, and the punches land heavier
+{ const _mh = meleeHitNPC; meleeHitNPC = function(n, power, o){ return _mh(n, power * (1 + (+store.get('ty_fit') || 0) * .06), o); }; }
+// applied whenever the hero's model is there (and again if it changes: playing another character)
+{ let t = 0; const _mu2 = meleeUpdate; meleeUpdate = function(dt){ _mu2(dt); t -= dt; if (t <= 0){ t = 1; try { lookApply(); } catch (e){ if (!LOOK.err){ LOOK.err = e; console.warn('look', e); } } } }; }
+window.LOOK = LOOK; window.lookApply = lookApply;
+
+// ---- 19zzzzzzzzzzzzzzzz-carmods.js ----
+// ================= stage 22: the workshop does real cars now — paint, rims, window film, a musical horn =================
+// The cars are real models since stage 18½, but the workshop still rebuilt a box car to repaint it (and its "gold rims"
+// were made for the box car's wheels). Now: the paint goes on the model's own paint, the rims are the model's own wheels
+// in chrome / black / gold, the window film darkens its own glass, and the horn can play a tune like the ones in town.
+const RIMS = [null, { c: 0xd9dde2, m: 1, r: .18, name: 'كروم' }, { c: 0x1a1a1c, m: .6, r: .35, name: 'سودا' }, { c: 0xffc83a, m: 1, r: .2, name: 'دهب' }];
+// the horn tunes: short, original, in the style of the musical horns on Alexandria's microbuses and wedding cars
+const TUNES = [null,
+  { name: 'زفة', notes: [[523, .12], [659, .12], [784, .12], [1047, .26], [784, .12], [1047, .32]] },
+  { name: 'تلت نغمات', notes: [[392, .16], [494, .16], [587, .3], [494, .14], [587, .36]] },
+  { name: 'شعبي', notes: [[440, .1], [440, .1], [523, .1], [494, .1], [440, .1], [392, .14], [440, .3]] } ];
+Object.assign(UPG.find(u => u.id === 'gold') || {}, { id: 'gold', name: 'جنوط', max: 3, prices: [180, 220, 300], text: l => RIMS[l] ? RIMS[l].name : '', car: true });
+UPG.push({ id: 'tint', name: 'فاميه على الإزاز', max: 1, prices: [120], text: () => 'إزاز غامق', car: true }, { id: 'horn', name: 'كلاكس مزيكا', max: 3, prices: [80, 80, 80], text: l => TUNES[l] ? TUNES[l].name : '' });
+// repaint a real model in place (the box rebuild gave a different random car)
+{ const _rp = repaint; repaint = function(v, color){
+  const g = v.mesh; if (!g.userData.sf || g.userData.sf === 'repainted'){ _rp(v, color); return; }
+  g.traverse(o => { if (!o.isMesh || !o.material) return; const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach((m, i) => { if (!/paint/.test(m.name || '')) return; if (!m.userData.own){ m = m.clone(); m.userData.own = true; if (Array.isArray(o.material)) o.material[i] = m; else o.material = m; } m.color.set(color); }); });
+}; }
+// rims and window film on the real model
+function carMods(v){
+  const s = gSlot(v), g = v.mesh; if (!g || v.type === 'moto') return;
+  const rim = RIMS[s.gold || 0];
+  for (const pv of g.children) if (pv.userData.wheelPivot && pv.visible) pv.traverse(o => { if (!o.isMesh) return;
+    if (!o.userData.rim0) o.userData.rim0 = o.material;
+    if (!rim){ o.material = o.userData.rim0; return; }
+    const m = o.userData.rim0.clone(); m.color = new THREE.Color(rim.c); m.metalness = rim.m; m.roughness = rim.r; o.material = m; });
+  if (v.goldHubs){ v.goldHubs.visible = false; }   // the old box-car hubs
+  g.traverse(o => { if (!o.isMesh || !/glass/i.test(o.name)) return; if (!o.userData.glass00) o.userData.glass00 = o.material;
+    if (!s.tint){ o.material = o.userData.glass00; return; } const m = o.userData.glass00.clone(); m.color = new THREE.Color(0x0b0d10); m.opacity = Math.max(m.opacity || .4, .88); m.transparent = true; o.material = m; });
+}
+{ const _ag = applyGarage; applyGarage = function(v){ _ag(v); try { carMods(v); } catch (e){ console.warn('car mods', e); } }; }
+// the horn: your car / moto plays its tune; everyone else keeps the plain horn
+{ const _h = horn; let busy = 0;
+  horn = function(){
+    const v = hero.veh, s = v && (v === heroCar || v === heroMoto) ? gSlot(v) : null, T = s && TUNES[s.horn || 0];
+    if (!T) return _h();
+    const now = performance.now(); if (now < busy) return; let t = 0;
+    for (const [f, d] of T.notes){ tone(f, f, d * .95, 'square', .06, t); tone(f * 1.5, f * 1.5, d * .95, 'square', .025, t); t += d; }
+    busy = now + t * 1000;
+  };
+}
+applyGarage(heroCar); applyGarage(heroMoto);
+window.__mods = { heroCar, heroMoto, applyGarage, gSlot };   // for the tests
+
+// ---- 19zzzzzzzzzzzzzzzzz-poses.js ----
+// ================= stage 22: carrying the tea tray in your hand, and your hands on the motorbike's bars =================
+// The tray used to float beside the hero at shoulder height. Now he carries it like the café boys do: right forearm
+// forward, palm up under it, elbow at his side; the glasses ride on it and it rocks a little when he runs.
+// On the motorbike his hands go to the real handlebar grips of the bike he is on (worked out from the model), not to a
+// fixed pose that missed the bars.
+const _tyQ = new THREE.Vector3(), _tyP = new THREE.Vector3(), _tyF = new THREE.Vector3(), _tyPole = new THREE.Vector3();
+const TRAY = { sway: 0, sv: 0, lastYaw: 0 };
+function trayCarry(dt){
+  const d = hero.d, R = d.R; if (!R || !trayGroup.visible || hero.veh || !d.root.visible) return;
+  const yaw = d.root.rotation.y || d.yaw || 0, F = _tyF.set(Math.sin(yaw), 0, Math.cos(yaw)), Rt = _tyQ.set(-Math.cos(yaw), 0, Math.sin(yaw));   // forward, his right
+  R.mesh.updateMatrixWorld(true);
+  const chest = R.bones.chest.getWorldPosition(_tyP).clone(), H = (R.J.pelvis.y || .9) * (R.mesh.scale.y || 1) / .52;
+  const target = chest.clone().addScaledVector(F, .3 * H / 1.8).addScaledVector(Rt, .17 * H / 1.8); target.y -= .2 * H / 1.8;
+  _tyPole.copy(target).addScaledVector(F, -.5).addScaledVector(Rt, .3); _tyPole.y -= .6;   // the elbow down, back and out
+  ikArm(R, -1, target, _tyPole.sub(target).normalize(), 1);
+  R.mesh.updateMatrixWorld(true);
+  const hand = R.bones.handR.getWorldPosition(new THREE.Vector3());
+  // it rocks with his steps and turns (a damped spring), and when he runs it tilts more
+  const sp = Math.hypot(hero.vel.x, hero.vel.z), turn = ((yaw - TRAY.lastYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; TRAY.lastYaw = yaw;
+  TRAY.sv += (-TRAY.sway * 60 - TRAY.sv * 9 + turn * 40 + Math.sin(performance.now() / 120) * sp * .25) * dt; TRAY.sway += TRAY.sv * dt; TRAY.sway = clamp(TRAY.sway, -.2, .2);
+  trayGroup.position.copy(hand).addScaledVector(F, .06).addScaledVector(Rt, -.04); trayGroup.position.y += .045;
+  trayGroup.rotation.set(sp > 4 ? .06 : .02, yaw, TRAY.sway);
+}
+// the grips of the bike under him (from its model: above and behind its front wheel)
+function motoGrips(v){
+  if (v.grips) return v.grips;
+  const g = v.mesh, fw = g.children.find(c => c.userData.wheelPivot && c.visible && c.userData.front);
+  const b = new THREE.Box3(); g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert();
+  g.traverse(o => { if (o.isMesh && o.visible){ if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } });
+  const top = b.max.y, zf = fw ? fw.position.z : b.max.z - .45, half = Math.min(.36, (b.max.x - b.min.x) / 2 * .9);
+  v.grips = { L: new THREE.Vector3(half, top * .9, zf - .3), R: new THREE.Vector3(-half, top * .9, zf - .3) };
+  return v.grips;
+}
+function motoHands(){
+  const v = hero.veh, d = hero.d, R = d.R; if (!v || v.type !== 'moto' || !R || (typeof MOUNT !== 'undefined' && MOUNT.on) || !d.root.visible || !v.mesh.userData.sf) return;
+  const G = motoGrips(v); v.mesh.updateMatrixWorld(true);
+  for (const [side, p] of [[1, G.L], [-1, G.R]]){
+    const t = p.clone().applyMatrix4(v.mesh.matrixWorld), pole = new THREE.Vector3(side * Math.cos(v.yaw), -.6, -side * Math.sin(v.yaw)).addScaledVector(new THREE.Vector3(Math.sin(v.yaw), 0, Math.cos(v.yaw)), -.6).normalize();
+    ikArm(R, side, t, pole, 1);
+  }
+}
+{ const _uc3 = updateCamera; let last = performance.now(); updateCamera = function(dt){ try { trayCarry(dt); motoHands(); } catch (e){ if (!TRAY.err){ TRAY.err = e; console.warn('poses', e); } } _uc3(dt); }; }
+window.__poses = { trayGroup, makeGlass };   // for the tests
+
+// ---- 19zzzzzzzzzzzzzzzzzz-vehicles22.js ----
+// ================= stage 22: more of Alexandria's own vehicles — the city bus, the Datsun pickup (ربع نقل), the Isuzu van, the كارو =================
+// (Sketchfab CC BY, credits in assets/props/sf6/CREDITS.md.) They join the traffic: the white bus and the vans on the
+// big roads, the pickups everywhere, and in the old quarters' side streets a wooden cart pulled by a real, walking donkey.
+// The parked cars get a few pickups and vans too. Any of them can be taken, like the cars (not the كارو: you'd steal a donkey).
+const V22 = { donkey: null, karos: [] };
+await (async () => {
+  try {
+    const { GLTFLoader } = await import('three/addons/GLTFLoader.js'); const ld = new GLTFLoader();
+    const names = ['bus', 'pickup', 'elf', 'cart'];
+    const got = await Promise.all(names.map(n => ld.loadAsync(`assets/props/sf6/${n}.glb`).catch(() => null)));
+    got.forEach((g, i) => { if (!g) return; g.scene.updateMatrixWorld(true); const parts = [];
+      g.scene.traverse(o => { if (!o.isMesh) return; const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); for (const m of (Array.isArray(o.material) ? o.material : [o.material])){ m.side = THREE.FrontSide; if (m.map) m.map.anisotropy = 4; } parts.push({ name: o.name, geo, mat: o.material }); });
+      SFM[names[i]] = parts; });
+    const d = await ld.loadAsync('assets/props/animals/donkey/scene.gltf').catch(() => null);
+    if (d){ const clips = {}; for (const a of d.animations){ if (a.name === 'H_Walk') clips.walk = a; if (a.name === 'H_Idle_01') clips.idle = a; if (a.name === 'H_Trot') clips.trot = a; if (a.name === 'H_Idle_02_HeadShake') clips.shake = a; }
+      // its size from the posed body
+      const probe = animalClone(d.scene), mx = new THREE.AnimationMixer(probe); if (clips.idle){ mx.clipAction(clips.idle).play(); mx.update(0); } probe.updateMatrixWorld(true);
+      const box = new THREE.Box3(), v = new THREE.Vector3(); probe.traverse(o => { if (!o.isSkinnedMesh) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i += 3){ v.fromBufferAttribute(P, i); o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld); box.expandByPoint(v); } });
+      const sz = box.getSize(new THREE.Vector3()), k = 1.25 / sz.y, c = box.getCenter(new THREE.Vector3());   // a donkey stands about 1.25 m at the ears
+      V22.donkey = { scene: d.scene, clips, k, off: new THREE.Vector3(-c.x * k, -box.min.y * k, -c.z * k), long: sz.z >= sz.x ? 'z' : 'x' }; }
+  } catch (e){ console.warn('vehicles22', e); }
+})();
+// ---------- the traffic: some of the cars become buses, pickups and vans ----------
+const V22_PAINT = ['#b3121f', '#1f4fa8', '#e8e4da', '#2e7d32', '#c9b48a', '#5a5f66'];
+function v22Skin(c, model){
+  if (!SFM[model] || typeof sfReskin !== 'function') return false;
+  if (!sfReskin({ mesh: c }, model, model === 'pickup' ? pick(V22_PAINT) : null)) return false;
+  const u = c.userData; u.kind = model === 'bus' ? 'bus' : 'car'; u.model22 = model;
+  if (model === 'bus'){ u.base = 7 + Math.random() * 2; u.len = 5.6; } else if (model === 'elf'){ u.base = Math.min(u.base || 10, 10); u.len = 2.8; }
+  return true;
+}
+// a كارو: the cart and the donkey in its shafts
+function makeKaro(c){
+  if (!SFM.cart || !V22.donkey) return false;
+  for (const ch of c.children) ch.visible = false;
+  const cart = sfGroup('cart'); c.add(cart);   // (its shafts point forward, +z)
+  const D = V22.donkey, inner = animalClone(D.scene); inner.scale.setScalar(D.k); inner.position.copy(D.off);
+  if (D.long === 'x') inner.rotation.y = -Math.PI / 2;
+  const dg = new THREE.Group(); dg.add(inner); dg.position.set(0, 0, 1.8); c.add(dg);
+  const mixer = new THREE.AnimationMixer(inner), walk = D.clips.walk && mixer.clipAction(D.clips.walk), idle = D.clips.idle && mixer.clipAction(D.clips.idle);
+  if (walk) walk.play();
+  const K = { c, mixer, walk, idle, cur: walk }; V22.karos.push(K);
+  const u = c.userData; u.kind = 'karo'; u.base = 1.6 + Math.random() * .5; u.len = 2.4; c.userData.sf = 'karo';
+  return true;
+}
+function v22Traffic(){
+  if (V22.done || typeof traffic === 'undefined' || !traffic.length) return; V22.done = true;
+  let nb = 0, np = 0, ne = 0, nk = 0;
+  traffic.forEach((c, i) => { const u = c.userData; if (!u || c.userData.model22) return;
+    if (u.kind === 'tuk' && nk < (LOW ? 1 : 3) && i % 2 === 0){ if (makeKaro(c)) nk++; return; }
+    if (u.kind !== 'car') return;
+    if (nb < 1 && i % 9 === 4){ if (v22Skin(c, 'bus')) nb++; return; }
+    if (np < 4 && i % 4 === 1){ if (v22Skin(c, 'pickup')) np++; return; }
+    if (ne < 3 && i % 5 === 3){ if (v22Skin(c, 'elf')) ne++; return; }
+  });
+  // parked: a few pickups and vans among the cars
+  let k = 0; for (const v of vehicles) if (v.cityParked && v.type === 'car' && v.mesh.userData.sf && k < 10){ if ((k++ % 3) === 0) continue; if (sfReskin(v, k % 2 ? 'pickup' : 'elf', k % 2 ? pick(V22_PAINT) : null)) v.model22 = true; }
+  V22.counts = { bus: nb, pickup: np, elf: ne, karo: nk };
+}
+// the كارو keeps to the old quarters' side streets, like the tuk-tuks
+{ const _ts = trafficSpawn; trafficSpawn = function(c, ...a){ const u = c.userData, was = u.kind; if (was === 'karo') u.kind = 'tuk'; const r = _ts(c, ...a); u.kind = was; return r; }; }
+{ const _ct = typeof carjackTarget === 'function' ? carjackTarget : null; if (_ct) carjackTarget = function(p){ const c = _ct(p); return c && c.userData.kind === 'karo' ? null : c; }; }
+// a taken bus is long: its collision circles follow it
+{ const _cj3 = carjack; carjack = function(c){ const was = c.userData.model22; _cj3(c); const v = hero.veh; if (v && was === 'bus'){ v.circles = [[4.2, 1.4], [1.4, 1.4], [-1.4, 1.4], [-4.2, 1.4]]; v.max = 16; v.turn = 1.2; } }; }
+// the donkeys walk (and stand when the cart stops)
+{ const _ucv = updateCamera; updateCamera = function(dt){
+    if (!V22.done && V22.donkey && SFM.bus) v22Traffic();
+    for (const K of V22.karos){ const c = K.c; if (!c.visible || c.position.distanceTo(hero.pos) > 70) continue; const sp = c.userData.speed || 0;
+      if (sp < .2 && K.cur !== K.idle && K.idle){ K.idle.reset().play(); K.cur.crossFadeTo(K.idle, .4, false); K.cur = K.idle; }
+      else if (sp >= .2 && K.cur !== K.walk && K.walk){ K.walk.reset().play(); K.cur.crossFadeTo(K.walk, .4, false); K.cur = K.walk; }
+      if (K.walk) K.walk.timeScale = clamp(sp / 1.5, .6, 1.6); K.mixer.update(dt); }
+    _ucv(dt); }; }
+window.V22 = V22;
+window.__v22 = { traffic: typeof traffic !== 'undefined' ? traffic : [] };
 
 // ---- 20-story.js ----
 // ================= story: طيارة الجامد =================
